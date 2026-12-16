@@ -5308,7 +5308,7 @@ funcion compilar_programa():
     cur_mod = 0;
     prox_pub = 0;
 
-    em_texto("; Generado por Xochiquetzal v0.6 (optimizador en .hu)\nbits 64\ndefault rel\n\n");
+    em_texto("; Generado por Xochiquetzal v1.0 (optimizador en .hu)\nbits 64\ndefault rel\n\n");
     si destino_win == 1:
         em_texto("extern GetStdHandle\nextern WriteFile\nextern ReadFile\nextern GetCommandLineA\nextern CreateFileA\nextern CloseHandle\nextern ExitProcess\n\n");
     em_texto("section .text\n");

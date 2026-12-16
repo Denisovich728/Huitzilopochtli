@@ -1,0 +1,16 @@
+version: v1.0
+fecha: 2026-12-16T00:53:40-06:00
+nota: Lanzamiento v1.0: ecosistema completo (Xochiquetzal, Paynal/Amaxcali, Tezcatlipoca y Tzitzimime LSP)
+tamanos:
+ 230027 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v1.0/xochiquetzal.hu
+1010475 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v1.0/xochiquetzal_linux.asm
+1111692 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v1.0/xochiquetzal_windows.asm
+ 164952 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v1.0/xochiquetzal_linux
+ 183808 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v1.0/xochiquetzal_windows.exe
+2700954 total
+sha256:
+c0ea785c790dbfe3539a1904330e08732c2f5fcb9477477ee22e53cc7d8e674d  xochiquetzal.hu
+b2b386ae38584ab4d52a106c35c3df394e32c418a86f41528c76c72fc24e3e93  xochiquetzal_linux.asm
+b9ad1746683d2db0fa62346f037fa6fd80f457385b83204b5a19712fe0a10e8b  xochiquetzal_windows.asm
+46e8292bdc1baa252626527d9343cbbe2de2f9cf23a7b7a09e19ec3e6b6ef208  xochiquetzal_linux
+5c0b4eb2e1d7cafdddfa697939a3182d6dc4f2c7b090958297d152572d91701c  xochiquetzal_windows.exe

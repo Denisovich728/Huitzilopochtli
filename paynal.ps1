@@ -151,7 +151,7 @@ switch ($Comando.ToLower()) {
         }
     }
     { $_ -in @("quitar", "remove") } {
-        if ($Paquete -in @("uxmal", "chichen", "chacmultun", "texcoco", "ejemplos")) {
+        if ($Paquete -in @("uxmal", "chichen", "chacmultun", "texcoco", "tezcatlipoca", "ejemplos")) {
             $Dst = Join-Path $Raiz $Paquete
             if (Test-Path $Dst) { Remove-Item -Recurse -Force $Dst }
             Write-Host "[OK] $Paquete eliminado"

@@ -1,0 +1,30 @@
+# Ejemplo 46: Protocolo Tezcatlipoca (pruebas unitarias)
+codice<tenoch.texto>;
+codice<texcoco.lista>;
+codice<texcoco.mapa>;
+codice<texcoco.json>;
+codice<tezcatlipoca.pruebas>;
+
+funcion principal() -> ent64:
+    pruebas.iniciar("Nucleo v1.0");
+
+    pruebas.asegurar(texto.cuentaletra("Huitzil") == 7, "texto.cuentaletra");
+    pruebas.asegurar_igual(42, texto.convierteaent("42"), "texto.convierteaent");
+
+    variable l: puntero Lista = lista.crear(4);
+    lista.agregar(l, 100);
+    lista.agregar(l, 200);
+    pruebas.asegurar_igual(200, lista.obtener(l, 1), "texcoco.lista obtener");
+    lista.destruir(l);
+
+    variable m: puntero Mapa = mapa.crear(16);
+    mapa.poner(m, "clave", 99);
+    pruebas.asegurar_igual(99, mapa.obtener(m, "clave"), "texcoco.mapa obtener");
+    mapa.destruir(m);
+
+    variable j: puntero JsonValor = json.analizar("{\"estado\":\"ok\",\"codigo\":200}");
+    pruebas.asegurar_texto("ok", json.como_texto(json.campo(j, "estado")), "texcoco.json texto");
+    pruebas.asegurar_igual(200, json.como_ent(json.campo(j, "codigo")), "texcoco.json entero");
+    json.destruir(j);
+
+    retornar pruebas.resumen();

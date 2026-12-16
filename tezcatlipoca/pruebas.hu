@@ -1,0 +1,74 @@
+# Protocolo Tezcatlipoca — Marco de pruebas unitarias para Huitzilopochtli
+codice<tenoch.consola>;
+codice<tenoch.texto>;
+
+global g_total: ent64 = 0;
+global g_pasadas: ent64 = 0;
+global g_falladas: ent64 = 0;
+
+publico funcion iniciar(nombre: texto):
+    g_total = 0;
+    g_pasadas = 0;
+    g_falladas = 0;
+    consola.escribir("=== Tezcatlipoca: ");
+    consola.escribir(nombre);
+    consola.escribir(" ===\n");
+
+publico funcion asegurar(cond: logico, desc: texto):
+    g_total += 1;
+    si cond:
+        g_pasadas += 1;
+        consola.escribir("  [PASS] ");
+        consola.escribir(desc);
+        consola.escribir("\n");
+    sino:
+        g_falladas += 1;
+        consola.escribir("  [FAIL] ");
+        consola.escribir(desc);
+        consola.escribir("\n");
+
+publico funcion asegurar_igual(esperado: ent64, actual: ent64, desc: texto):
+    g_total += 1;
+    si esperado == actual:
+        g_pasadas += 1;
+        consola.escribir("  [PASS] ");
+        consola.escribir(desc);
+        consola.escribir("\n");
+    sino:
+        g_falladas += 1;
+        consola.escribir("  [FAIL] ");
+        consola.escribir(desc);
+        consola.escribir(" (esperado=");
+        consola.escribir_ent(esperado);
+        consola.escribir(", actual=");
+        consola.escribir_ent(actual);
+        consola.escribir(")\n");
+
+publico funcion asegurar_texto(esperado: texto, actual: texto, desc: texto):
+    g_total += 1;
+    si texto.comparaletra(esperado, actual) == 0:
+        g_pasadas += 1;
+        consola.escribir("  [PASS] ");
+        consola.escribir(desc);
+        consola.escribir("\n");
+    sino:
+        g_falladas += 1;
+        consola.escribir("  [FAIL] ");
+        consola.escribir(desc);
+        consola.escribir(" (esperado='");
+        consola.escribir(esperado);
+        consola.escribir("', actual='");
+        consola.escribir(actual);
+        consola.escribir("')\n");
+
+publico funcion resumen() -> ent64:
+    consola.escribir("Resumen: ");
+    consola.escribir_ent(g_pasadas);
+    consola.escribir("/");
+    consola.escribir_ent(g_total);
+    consola.escribir(" pruebas pasadas (");
+    consola.escribir_ent(g_falladas);
+    consola.escribir(" fallos)\n");
+    si g_falladas == 0:
+        retornar 0;
+    retornar 1;

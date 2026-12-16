@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de **Proyecto Huitzilopochtli** y su compilador autocompilado **Xochiquetzal** se documentan en este archivo.
 
+## [v1.0] - 2026-12-16
+
+### Agregado
+- **Lanzamiento `v1.0` de Huitzilopochtli y Xochiquetzal:**
+  - **Protocolo Tezcatlipoca (`tezcatlipoca/pruebas.hu`):** marco de pruebas unitarias nativo (`iniciar`, `asegurar`, `asegurar_igual`, `asegurar_texto`, `resumen`) y `ejemplos/46_pruebas_tezcatlipoca.hu`.
+  - **Tzitzimime LSP (`./tzitzimime` / `extras/tzitzimime/tzitzimime.py`):** servidor LSP 3.17 sobre `stdio` con diagnósticos en vivo vía `./xochi chequemos`, autocompletado de códices y palabras clave, hover y símbolos del documento.
+  - Banner del compilador actualizado a `Xochiquetzal v1.0`, catálogo `amaxcali.txt` con `tezcatlipoca` y sección 20 en `pruebas/probar_xochi.sh`.
+
 ## [v0.17] - 2026-12-16
 
 ### Agregado

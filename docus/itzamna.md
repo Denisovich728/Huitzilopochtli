@@ -207,8 +207,8 @@ Un nombre aquí reserva la pieza; la columna de estado dice si ya existe.
 | Amaxcali | Registro de paquetes | En uso (`amaxcali.txt`) |
 | La Red de los Paynani | Manifiesto del proyecto | Pendiente |
 | Mictlantecuhtli | Depurador | Pendiente |
-| Protocolo Tezcatlipoca | Marco de pruebas | Pendiente |
-| Tzitzimime | Servidor de lenguaje (LSP) | Pendiente |
+| Protocolo Tezcatlipoca | Marco de pruebas | En uso (`tezcatlipoca.pruebas`) |
+| Tzitzimime | Servidor de lenguaje (LSP) | En uso (`./tzitzimime`) |
 | Cipactónal y Oxomoco | Formateador | Pendiente (`formateemos` es provisional) |
 | Cihuacóatl | Linter | Pendiente |
 
@@ -251,4 +251,4 @@ Además, el optimizador aún no hace lo que pide el diseño: integración de fun
 2. ~~**Fase 2 (`v0.15`) — `chacmultun` y `chichen` completo:** hilos y mutex (`pthread` / `CreateThread`), DNS/reloj en `chichen.red_win`, UDP y TLS/HTTPS.~~ (**Hecho**)
 3. ~~**Fase 3 (`v0.16`) — Optimizador IR v2:** propagación de constantes, eliminación de subexpresiones repetidas, *inlining* de funciones pequeñas y expresiones/`real64` en `constante` global.~~ (**Hecho:** `constante` con expresiones/`real64`, alineamiento Win64 FFI e IR peephole v2)
 4. ~~**Fase 4 (`v0.17`) — Cierre del núcleo v1 y `texcoco`:** `asm` en línea, `tenoch.texto` completo, `archivo.verificalo`/`borralo`, `amaxcali.txt` / `paynal` versionado y estructuras de datos (`lista`, `mapa`, JSON).~~ (**Hecho**)
-5. **Fase 5 (`v1.0`) — Ecosistema y validación final:** pruebas en Windows real, servidor de lenguaje **Tzitzimime** (LSP) y marco de pruebas **Tezcatlipoca**.
+5. ~~**Fase 5 (`v1.0`) — Ecosistema y lanzamiento:** marco de pruebas **Tezcatlipoca** (`tezcatlipoca.pruebas`) y servidor de lenguaje **Tzitzimime** (LSP).~~ (**Hecho**) *(Pendiente: validación adicional en hardware Windows nativo fuera de Wine.)*

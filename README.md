@@ -96,17 +96,19 @@ Para instalar o actualizar códices individuales al estilo `pip`:
 - [ejemplos/42_chichen_udp_https.hu](ejemplos/42_chichen_udp_https.hu): cliente UDP y HTTPS/TLS con `chichen.tls`.
 - [ejemplos/44_tenoch_texto_archivo_asm.hu](ejemplos/44_tenoch_texto_archivo_asm.hu): `tenoch.texto`, `archivo.verificalo`/`borralo` y `asm` en línea.
 - [ejemplos/45_texcoco_datos_json.hu](ejemplos/45_texcoco_datos_json.hu): estructuras dinámicas `Lista`, `Mapa` y analizador `JsonValor` (`texcoco`).
+- [ejemplos/46_pruebas_tezcatlipoca.hu](ejemplos/46_pruebas_tezcatlipoca.hu): suite de pruebas unitarias con `tezcatlipoca.pruebas`.
 
 ## Integración en escritorio y editores (`.hu`)
 
 - **Icono del sistema en Linux (`.hu`):** ejecuta `./extras/sistema/instalar_escritorio.sh` para asociar `*.hu` al tipo MIME `text/x-huitzilopochtli` con [assets/logo.svg](assets/logo.svg).
 - **Resaltado de sintaxis (VS Code / VSCodium):** extensión lista en [extras/vscode-huitzilopochtli/](extras/vscode-huitzilopochtli/) con icono de archivo `.hu` y gramática TextMate completa.
+- **Servidor de lenguaje LSP (`tzitzimime`):** ejecuta `./tzitzimime` para diagnósticos en vivo, autocompletado, hover y símbolos en editores compatibles con LSP.
 
 ## Pruebas y versionado
 
 ```bash
 ./xochi probemos
-./xochiquetzal/guardar_version.sh v0.17 "Descripción de la versión"
+./xochiquetzal/guardar_version.sh v1.0 "Descripción de la versión"
 ```
 
 ## Documentación y licencia
@@ -118,6 +120,8 @@ Para instalar o actualizar códices individuales al estilo `pip`:
 - [docus/chichen.md](docus/chichen.md): referencia de `chichen` (`red` POSIX/DNS/reloj, `red_win` Winsock2, `tls`).
 - [docus/chacmultun.md](docus/chacmultun.md): referencia de `chacmultun` (`hilos`, `hilos_win`).
 - [docus/texcoco.md](docus/texcoco.md): referencia de `texcoco` (`lista`, `mapa`, `json`).
+- [docus/tezcatlipoca.md](docus/tezcatlipoca.md): marco de pruebas unitarias `tezcatlipoca.pruebas`.
+- [docus/tzitzimime.md](docus/tzitzimime.md): servidor de lenguaje LSP `./tzitzimime`.
 - [docus/itzamna.md](docus/itzamna.md): guía práctica y hoja de ruta.
 - [docus/especificacion_v1.md](docus/especificacion_v1.md): especificación del lenguaje v1.
 - [CHANGELOG.md](CHANGELOG.md): historial de versiones.

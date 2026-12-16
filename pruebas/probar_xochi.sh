@@ -560,3 +560,85 @@ if [[ "$res_ej45_win" != "$esperado_45" ]]; then
     exit 1
 fi
 echo "[PASS] 45_texcoco_datos_json.hu (windows-x64 bajo Wine)"
+
+echo "=== 20. Fase 5 (v1.0): Protocolo Tezcatlipoca y servidor LSP Tzitzimime ==="
+./xochi compilemos ejemplos/46_pruebas_tezcatlipoca.hu -o /tmp/huitzi_test/46_ej_lin
+res_ej46_lin="$(timeout 10 /tmp/huitzi_test/46_ej_lin)"
+echo "$res_ej46_lin" | grep -q 'Resumen: 6/6 pruebas pasadas (0 fallos)' || {
+    echo "FALLO 46_pruebas_tezcatlipoca (linux): [$res_ej46_lin]"
+    exit 1
+}
+echo "[PASS] 46_pruebas_tezcatlipoca.hu (linux)"
+
+"$XOCHI" ejemplos/46_pruebas_tezcatlipoca.hu /tmp/huitzi_test/46_ej_win.asm windows-x64
+nasm -f win64 /tmp/huitzi_test/46_ej_win.asm -o /tmp/huitzi_test/46_ej_win.obj
+lld-link /tmp/huitzi_test/46_ej_win.obj /subsystem:console /entry:mainCRTStartup \
+    "$LIB_KERNEL32" /out:/tmp/huitzi_test/46_ej_win.exe
+res_ej46_win="$(WINEDEBUG=-all timeout 60 wine /tmp/huitzi_test/46_ej_win.exe | tr -d '\r')"
+echo "$res_ej46_win" | grep -q 'Resumen: 6/6 pruebas pasadas (0 fallos)' || {
+    echo "FALLO 46_pruebas_tezcatlipoca (windows): [$res_ej46_win]"
+    exit 1
+}
+echo "[PASS] 46_pruebas_tezcatlipoca.hu (windows-x64 bajo Wine)"
+
+python3 - <<'PY'
+import json, os, subprocess, sys
+
+def send(proc, obj):
+    b = json.dumps(obj).encode("utf-8")
+    proc.stdin.write(f"Content-Length: {len(b)}\r\n\r\n".encode("ascii") + b)
+    proc.stdin.flush()
+
+def recv(proc):
+    hdrs = {}
+    while True:
+        line = proc.stdout.readline()
+        if not line or line in (b"\r\n", b"\n"):
+            break
+        k, v = line.decode("utf-8").split(":", 1)
+        hdrs[k.strip().lower()] = v.strip()
+    n = int(hdrs["content-length"])
+    return json.loads(proc.stdout.read(n).decode("utf-8"))
+
+proc = subprocess.Popen(
+    ["./tzitzimime"],
+    stdin=subprocess.PIPE,
+    stdout=subprocess.PIPE,
+    stderr=subprocess.PIPE,
+)
+uri = "file://" + os.path.abspath("ejemplos/46_pruebas_tezcatlipoca.hu")
+send(proc, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}})
+r1 = recv(proc)
+assert r1["result"]["serverInfo"]["name"] == "tzitzimime", r1
+send(proc, {"jsonrpc": "2.0", "method": "initialized", "params": {}})
+
+with open("ejemplos/46_pruebas_tezcatlipoca.hu", "r", encoding="utf-8") as f:
+    src_ok = f.read()
+send(proc, {"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "huitzilopochtli", "version": 1, "text": src_ok}}})
+d1 = recv(proc)
+assert d1["method"] == "textDocument/publishDiagnostics" and d1["params"]["diagnostics"] == [], d1
+
+send(proc, {"jsonrpc": "2.0", "id": 2, "method": "textDocument/completion", "params": {"textDocument": {"uri": uri}, "position": {"line": 10, "character": 25}}})
+r2 = recv(proc)
+assert any(item["label"] == "funcion" for item in r2["result"]), r2
+
+send(proc, {"jsonrpc": "2.0", "id": 3, "method": "textDocument/hover", "params": {"textDocument": {"uri": uri}, "position": {"line": 7, "character": 2}}})
+r3 = recv(proc)
+assert r3["result"] is not None and "función" in r3["result"]["contents"]["value"], r3
+
+send(proc, {"jsonrpc": "2.0", "id": 4, "method": "textDocument/documentSymbol", "params": {"textDocument": {"uri": uri}}})
+r4 = recv(proc)
+assert any(s["name"] == "principal" for s in r4["result"]), r4
+
+send(proc, {"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {"textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"text": "funcion principal() -> ent64:\n    retornar ???;\n"}]}})
+d2 = recv(proc)
+assert len(d2["params"]["diagnostics"]) >= 1, d2
+
+send(proc, {"jsonrpc": "2.0", "id": 5, "method": "shutdown", "params": {}})
+r5 = recv(proc)
+assert r5["result"] is None, r5
+send(proc, {"jsonrpc": "2.0", "method": "exit", "params": {}})
+rc = proc.wait(timeout=5)
+assert rc == 0, rc
+print("[PASS] tzitzimime LSP (initialize, diagnostics, completion, hover, symbols, shutdown)")
+PY
