@@ -642,3 +642,118 @@ rc = proc.wait(timeout=5)
 assert rc == 0, rc
 print("[PASS] tzitzimime LSP (initialize, diagnostics, completion, hover, symbols, shutdown)")
 PY
+
+if command -v node >/dev/null 2>&1; then
+    node - <<'JS'
+const assert = require("assert");
+const Module = require("module");
+const path = require("path");
+const fs = require("fs");
+
+const diagEvents = [];
+const handlers = {};
+let completionProvider = null;
+let hoverProvider = null;
+let symbolProvider = null;
+
+const vscodeMock = {
+    Uri: {
+        file: (p) => ({ fsPath: p, toString: () => "file://" + p }),
+        parse: (u) => ({ toString: () => u }),
+    },
+    Range: class { constructor(sl, sc, el, ec) { this.start = { line: sl, character: sc }; this.end = { line: el, character: ec }; } },
+    Diagnostic: class { constructor(range, message, severity) { this.range = range; this.message = message; this.severity = severity; } },
+    DiagnosticSeverity: { Error: 0 },
+    CompletionItem: class { constructor(label, kind) { this.label = label; this.kind = kind; } },
+    CompletionItemKind: { Function: 2, Module: 8, Keyword: 13, TypeParameter: 24, Text: 0 },
+    Hover: class { constructor(contents) { this.contents = contents; } },
+    MarkdownString: class { constructor(value) { this.value = value; } },
+    DocumentSymbol: class { constructor(name, detail, kind, range, selRange) { this.name = name; this.kind = kind; this.range = range; } },
+    SymbolKind: { Function: 11, Struct: 22, Enum: 9, Variable: 12, Constant: 13, Object: 18 },
+    workspace: {
+        workspaceFolders: [{ uri: { fsPath: process.cwd(), toString: () => "file://" + process.cwd() } }],
+        textDocuments: [],
+        getConfiguration: () => ({ get: (k) => (k === "habilitarLsp" ? true : "") }),
+        onDidOpenTextDocument: (fn) => { handlers.open = fn; return { dispose() {} }; },
+        onDidChangeTextDocument: (fn) => { handlers.change = fn; return { dispose() {} }; },
+        onDidSaveTextDocument: (fn) => { handlers.save = fn; return { dispose() {} }; },
+        onDidCloseTextDocument: (fn) => { handlers.close = fn; return { dispose() {} }; },
+    },
+    languages: {
+        createDiagnosticCollection: () => ({
+            set: (uri, diags) => diagEvents.push({ uri: uri.toString(), diags }),
+            delete: () => {},
+            dispose: () => {},
+        }),
+        registerCompletionItemProvider: (_lang, prov) => { completionProvider = prov; return { dispose() {} }; },
+        registerHoverProvider: (_lang, prov) => { hoverProvider = prov; return { dispose() {} }; },
+        registerDocumentSymbolProvider: (_lang, prov) => { symbolProvider = prov; return { dispose() {} }; },
+    },
+    commands: { registerCommand: () => ({ dispose() {} }) },
+};
+
+const origLoad = Module._load;
+Module._load = function (request, parent, isMain) {
+    if (request === "vscode") return vscodeMock;
+    return origLoad.apply(this, arguments);
+};
+
+const ext = require(path.resolve("extras/vscode-huitzilopochtli/extension.js"));
+
+async function waitForCount(n) {
+    for (let i = 0; i < 60; i++) {
+        if (diagEvents.length >= n) return;
+        await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error(`Timeout waiting for diagEvents >= ${n} (got ${diagEvents.length})`);
+}
+
+(async () => {
+    const ctx = { extensionPath: path.resolve("extras/vscode-huitzilopochtli"), subscriptions: [] };
+    await ext.activate(ctx);
+
+    const filePath = path.resolve("ejemplos/46_pruebas_tezcatlipoca.hu");
+    const uriStr = "file://" + filePath;
+    const textOk = fs.readFileSync(filePath, "utf8");
+    const doc = {
+        uri: { fsPath: filePath, toString: () => uriStr },
+        languageId: "huitzilopochtli",
+        version: 1,
+        getText: () => textOk,
+    };
+
+    handlers.open(doc);
+    await waitForCount(1);
+    assert.strictEqual(diagEvents[diagEvents.length - 1].diags.length, 0);
+
+    handlers.change({
+        document: {
+            uri: doc.uri,
+            languageId: "huitzilopochtli",
+            version: 2,
+            getText: () => "funcion principal() -> ent64:\n    retornar ???;\n",
+        },
+    });
+    await waitForCount(2);
+    assert(diagEvents[diagEvents.length - 1].diags.length >= 1);
+
+    handlers.open(doc);
+    await waitForCount(3);
+
+    const compItems = await completionProvider.provideCompletionItems({ uri: doc.uri }, { line: 10, character: 27 });
+    assert(compItems.some((i) => i.label === "cuentaletra"));
+
+    const hov = await hoverProvider.provideHover({ uri: doc.uri }, { line: 7, character: 2 });
+    assert(hov && hov.contents.value.includes("función"));
+
+    const syms = await symbolProvider.provideDocumentSymbols({ uri: doc.uri });
+    assert(syms.some((s) => s.name === "principal"));
+
+    await ext.deactivate();
+    console.log("[PASS] extensión VS Code/Antigravity (extension.js + tzitzimime LSP)");
+})().catch((err) => {
+    console.error(err);
+    process.exit(1);
+});
+JS
+fi

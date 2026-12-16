@@ -49,12 +49,21 @@ for ide_dir in "$HOME/.antigravity-ide" "$HOME/.antigravity" "$HOME/.vscode" "$H
     if [[ -d "$ide_dir" ]]; then
         ext_dir="$ide_dir/extensions"
         mkdir -p "$ext_dir"
-        rm -rf "$ext_dir/huitzilopochtli-lang" "$ext_dir/felipedenis.huitzilopochtli-lang-0.1.0"
-        cp -r "$EXT_SRC" "$ext_dir/felipedenis.huitzilopochtli-lang-0.1.0"
-        echo "[OK] Resaltado e icono .hu instalados en: $ext_dir/felipedenis.huitzilopochtli-lang-0.1.0"
+        rm -rf "$ext_dir/huitzilopochtli-lang" "$ext_dir/felipedenis.huitzilopochtli-lang-0.1.0" "$ext_dir/felipedenis.huitzilopochtli-lang-1.0.0"
+        cp -r "$EXT_SRC" "$ext_dir/felipedenis.huitzilopochtli-lang-1.0.0"
+        if [[ -f "$RAIZ/extras/tzitzimime/tzitzimime.py" ]]; then
+            cp "$RAIZ/extras/tzitzimime/tzitzimime.py" "$ext_dir/felipedenis.huitzilopochtli-lang-1.0.0/tzitzimime.py"
+        fi
+        echo "[OK] Resaltado, icono .hu y Tzitzimime LSP instalados en: $ext_dir/felipedenis.huitzilopochtli-lang-1.0.0"
         ides_detectados=$((ides_detectados + 1))
     fi
 done
+
+if [[ -f "$RAIZ/tzitzimime" ]]; then
+    mkdir -p "$HOME/.local/bin"
+    ln -sf "$RAIZ/tzitzimime" "$HOME/.local/bin/tzitzimime"
+    echo "[OK] Enlace LSP instalado en: $HOME/.local/bin/tzitzimime"
+fi
 
 if [[ $ides_detectados -eq 0 ]]; then
     echo "[INFO] No se detectaron carpetas de IDE (~/.antigravity-ide, ~/.vscode, ~/.cursor, etc.)."

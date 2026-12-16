@@ -11,7 +11,19 @@ import sys
 import tempfile
 from urllib.parse import unquote, urlparse
 
-RAIZ_REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+def resolver_raiz_repo():
+    candidatos = [
+        os.environ.get("HUITZI_RAIZ", ""),
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")),
+        os.path.expanduser("~/.huitzilopochtli"),
+    ]
+    for c in candidatos:
+        if c and os.path.isfile(os.path.join(c, "xochi")):
+            return c
+    return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+
+RAIZ_REPO = resolver_raiz_repo()
 XOCHI_BIN = os.path.join(RAIZ_REPO, "xochi")
 
 PALABRAS_CLAVE = [

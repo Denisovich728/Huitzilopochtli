@@ -1,8 +1,8 @@
 {
   "name": "huitzilopochtli-lang",
   "displayName": "Huitzilopochtli (.hu)",
-  "description": "Resaltado de sintaxis e icono oficial para el lenguaje Huitzilopochtli",
-  "version": "0.1.0",
+  "description": "Resaltado de sintaxis, icono oficial y soporte LSP (Tzitzimime) para Huitzilopochtli",
+  "version": "1.0.0",
   "publisher": "FelipeDenis",
   "license": "Apache-2.0",
   "icon": "logo.svg",
@@ -12,6 +12,10 @@
   "categories": [
     "Programming Languages"
   ],
+  "activationEvents": [
+    "onLanguage:huitzilopochtli"
+  ],
+  "main": "./extension.js",
   "contributes": {
     "languages": [
       {
@@ -37,6 +41,27 @@
         "scopeName": "source.huitzilopochtli",
         "path": "./syntaxes/huitzilopochtli.tmLanguage.json"
       }
-    ]
+    ],
+    "commands": [
+      {
+        "command": "huitzilopochtli.reiniciarLsp",
+        "title": "Huitzilopochtli: Reiniciar servidor LSP (Tzitzimime)"
+      }
+    ],
+    "configuration": {
+      "title": "Huitzilopochtli",
+      "properties": {
+        "huitzilopochtli.habilitarLsp": {
+          "type": "boolean",
+          "default": true,
+          "description": "Habilita el servidor de lenguaje Tzitzimime para archivos .hu"
+        },
+        "huitzilopochtli.tzitzimimePath": {
+          "type": "string",
+          "default": "",
+          "description": "Ruta opcional al ejecutable tzitzimime"
+        }
+      }
+    }
   }
 }
