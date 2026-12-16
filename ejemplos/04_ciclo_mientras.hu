@@ -1,0 +1,19 @@
+# [SEMILLA] Ejemplo 04: Ciclo mientras, romper y continuar
+codice<tenoch.consola>;
+
+funcion principal() -> ent64:
+    variable i: ent64 = 0;
+    variable acum: ent64 = 0;
+
+    mientras i < 20:
+        i += 1;
+        si (i % 2) == 0:
+            continuar;
+        si i > 11:
+            romper;
+        acum += i;
+
+    consola.escribir("Suma impares <= 11: ");
+    consola.escribir_ent(acum);
+    consola.escribir("\n");
+    retornar 0;

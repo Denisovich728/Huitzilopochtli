@@ -1,0 +1,16 @@
+version: v0.13
+fecha: 2026-12-15T01:54:54-06:00
+nota: Códices uxmal (GUI X11/Win32), chichen (red TCP/DNS/Winsock2) y ping HTTPS
+tamanos:
+ 221682 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.13/xochiquetzal.hu
+ 941442 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.13/xochiquetzal_linux.asm
+1035974 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.13/xochiquetzal_windows.asm
+ 156704 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.13/xochiquetzal_linux
+ 171008 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.13/xochiquetzal_windows.exe
+2526810 total
+sha256:
+e30c9709f61e511a6554c598829ad4b06bb14c079a4d023898eab23bbbe7e4ef  xochiquetzal.hu
+3aad21e69e1e19471e8444ef96170a3e7d2cf33792b25f58afbaebbd9cf40763  xochiquetzal_linux.asm
+011edc15de8241a96f3b20b720b8baf745be4b74b716b84f41bc54078e89865a  xochiquetzal_windows.asm
+15343c59ddabf9d7104c02e2baac5fd71d58e31f11c38f21df4c6944038b401d  xochiquetzal_linux
+179d399e59133240a958491a19a2346c210f86af74e422b8edaddf85dd54ff86  xochiquetzal_windows.exe

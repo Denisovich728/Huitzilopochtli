@@ -1,0 +1,24 @@
+# [V1] Ejemplo 12: Estructura de control segun y enumeracion
+codice<tenoch.consola>;
+
+enumeracion Estado: nat8:
+    INICIO = 0;
+    CORRIENDO = 1;
+    PAUSA = 2;
+    ERROR = 3;
+
+funcion nombre_estado(e: Estado) -> texto:
+    segun e:
+        caso Estado.INICIO:
+            retornar "inicio";
+        caso Estado.CORRIENDO, Estado.PAUSA:
+            retornar "activo";
+        defecto:
+            retornar "fallo";
+
+funcion principal() -> ent32:
+    variable actual: Estado = Estado.CORRIENDO;
+    consola.escribir("Estado: ");
+    consola.escribir(nombre_estado(actual));
+    consola.escribir("\n");
+    retornar 0;

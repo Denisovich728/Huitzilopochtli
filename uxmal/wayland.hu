@@ -1,0 +1,769 @@
+# Códice uxmal.wayland — Interfaz gráfica nativa Wayland (wl_shm + xdg-shell, cero libwayland-client)
+
+externa funcion socket(dom: ent64, tipo: ent64, proto: ent64) -> ent64;
+externa funcion connect(fd: ent64, addr: puntero nat8, lon: ent64) -> ent64;
+externa funcion send(fd: ent64, buf: puntero nat8, lon: ent64, flags: ent64) -> ent64;
+externa funcion recv(fd: ent64, buf: puntero nat8, lon: ent64, flags: ent64) -> ent64;
+externa funcion close(fd: ent64) -> ent64;
+externa funcion getenv(nombre: texto) -> texto;
+externa funcion memfd_create(nombre: texto, flags: ent64) -> ent64;
+externa funcion ftruncate(fd: ent64, tam: ent64) -> ent64;
+externa funcion mmap(addr: ent64, lon: ent64, prot: ent64, flags: ent64, fd: ent64, off: ent64) -> puntero nat32;
+externa funcion munmap(addr: puntero nat32, lon: ent64) -> ent64;
+
+estructura fija WlIoVec:
+    base: ent64;
+    lon: ent64;
+
+estructura fija WlMsgHdr:
+    msg_name: ent64;
+    msg_namelen: ent32;
+    pad1: ent32;
+    msg_iov: puntero WlIoVec;
+    msg_iovlen: ent64;
+    msg_control: puntero nat8;
+    msg_controllen: ent64;
+    msg_flags: ent32;
+    pad2: ent32;
+
+estructura fija WlPollFd:
+    fd: ent32;
+    events: ent16;
+    revents: ent16;
+
+externa funcion sendmsg(fd: ent64, msg: puntero WlMsgHdr, flags: ent64) -> ent64;
+externa funcion poll(fds: puntero WlPollFd, nfds: ent64, timeout: ent64) -> ent64;
+
+global wl_fd: ent64 = -1;
+global wl_abierta: logico = falso;
+global wl_fs: logico = falso;
+global wl_ancho: ent64 = 0;
+global wl_alto: ent64 = 0;
+global wl_orig_w: ent64 = 0;
+global wl_orig_h: ent64 = 0;
+global wl_pend_w: ent64 = 0;
+global wl_pend_h: ent64 = 0;
+global wl_config_listo: logico = falso;
+
+global wl_comp_id: ent64 = 0;
+global wl_shm_id: ent64 = 0;
+global wl_xdg_id: ent64 = 0;
+global wl_seat_id: ent64 = 0;
+global wl_surf_id: ent64 = 0;
+global wl_xs_id: ent64 = 0;
+global wl_xt_id: ent64 = 0;
+global wl_ptr_id: ent64 = 0;
+global wl_kbd_id: ent64 = 0;
+global wl_sync_ok: logico = falso;
+
+global wl_next_id: ent64 = 4;
+global wl_pool_id: ent64 = 0;
+global wl_buf_ids: ent64[3];
+global wl_buf_busy: logico[3];
+global wl_back_idx: ent64 = 0;
+global wl_frame_pix: ent64 = 0;
+global wl_draw_off: ent64 = 0;
+global wl_shm_ptr: puntero nat32 = nulo;
+global wl_shm_tam: ent64 = 0;
+
+global wl_tecla_ult: ent64 = 0;
+global wl_clic_btn: ent64 = 0;
+global wl_raton_x: ent64 = 0;
+global wl_raton_y: ent64 = 0;
+
+global wl_rx_buf: nat8[16384];
+global wl_rx_len: ent64 = 0;
+global wl_tx_buf: nat8[512];
+
+funcion c_int(v: ent64) -> ent64:
+    variable r: ent32 = ent32(v);
+    retornar r;
+
+funcion wl_put_u32(buf: puntero nat8, pos: ent64, val: ent64) -> ent64:
+    buf[pos]     = nat8(val & 255);
+    buf[pos + 1] = nat8((val >> 8) & 255);
+    buf[pos + 2] = nat8((val >> 16) & 255);
+    buf[pos + 3] = nat8((val >> 24) & 255);
+    retornar pos + 4;
+
+funcion wl_get_u32(buf: puntero nat8, pos: ent64) -> ent64:
+    variable b0: ent64 = ent64(buf[pos]);
+    variable b1: ent64 = ent64(buf[pos + 1]);
+    variable b2: ent64 = ent64(buf[pos + 2]);
+    variable b3: ent64 = ent64(buf[pos + 3]);
+    retornar b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
+
+funcion wl_get_i32(buf: puntero nat8, pos: ent64) -> ent64:
+    retornar c_int(wl_get_u32(buf, pos));
+
+funcion wl_lon_txt(s: texto) -> ent64:
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        i += 1;
+    retornar i;
+
+funcion wl_txt_igual(buf: puntero nat8, pos: ent64, slen: ent64, ref: texto) -> logico:
+    variable rl: ent64 = wl_lon_txt(ref);
+    si slen != rl + 1:
+        retornar falso;
+    para i en 0..rl:
+        si buf[pos + i] != nat8(ref[i]):
+            retornar falso;
+    retornar verdadero;
+
+funcion wl_put_str(buf: puntero nat8, pos: ent64, s: texto) -> ent64:
+    variable slen: ent64 = wl_lon_txt(s) + 1;
+    pos = wl_put_u32(buf, pos, slen);
+    para i en 0..(slen - 1):
+        buf[pos + i] = nat8(s[i]);
+    buf[pos + slen - 1] = 0;
+    variable pad: ent64 = ((slen + 3) / 4) * 4;
+    para i en slen..pad:
+        buf[pos + i] = 0;
+    retornar pos + pad;
+
+funcion wl_enviar(buf: puntero nat8, lon: ent64):
+    si wl_fd < 0:
+        retornar;
+    variable sent: ent64 = 0;
+    mientras sent < lon:
+        variable n: ent64 = send(wl_fd, buf + sent, lon - sent, 0x4000);
+        si n <= 0:
+            wl_abierta = falso;
+            retornar;
+        sent += n;
+
+funcion wl_enviar_hdr(obj: ent64, op: ent64, tam: ent64):
+    wl_put_u32(dir(wl_tx_buf), 0, obj);
+    wl_put_u32(dir(wl_tx_buf), 4, (tam << 16) | op);
+    wl_enviar(dir(wl_tx_buf), tam);
+
+funcion wl_enviar_1arg(obj: ent64, op: ent64, a0: ent64):
+    wl_put_u32(dir(wl_tx_buf), 8, a0);
+    wl_enviar_hdr(obj, op, 12);
+
+funcion wl_enviar_2arg(obj: ent64, op: ent64, a0: ent64, a1: ent64):
+    wl_put_u32(dir(wl_tx_buf), 8, a0);
+    wl_put_u32(dir(wl_tx_buf), 12, a1);
+    wl_enviar_hdr(obj, op, 16);
+
+funcion wl_enviar_fd(buf: puntero nat8, lon: ent64, fd: ent64):
+    variable iov: WlIoVec = WlIoVec { base: ent64(buf), lon: lon };
+    variable cmsg: nat8[24];
+    para i en 0..24:
+        cmsg[i] = 0;
+    # cmsg_len = 20 (CMSG_LEN(4)), cmsg_level = 1 (SOL_SOCKET), cmsg_type = 1 (SCM_RIGHTS)
+    cmsg[0] = 20;
+    cmsg[8] = 1;
+    cmsg[12] = 1;
+    wl_put_u32(dir(cmsg), 16, fd);
+
+    variable mh: WlMsgHdr = WlMsgHdr {
+        msg_name: 0,
+        msg_namelen: 0,
+        pad1: 0,
+        msg_iov: dir(iov),
+        msg_iovlen: 1,
+        msg_control: dir(cmsg),
+        msg_controllen: 24,
+        msg_flags: 0,
+        pad2: 0
+    };
+    sendmsg(wl_fd, dir(mh), 0x4000);
+
+funcion wl_alloc_id() -> ent64:
+    variable id: ent64 = wl_next_id;
+    wl_next_id += 1;
+    retornar id;
+
+funcion wl_bind_global(name: ent64, iface: texto, ver: ent64, new_id: ent64):
+    variable pos: ent64 = 8;
+    pos = wl_put_u32(dir(wl_tx_buf), pos, name);
+    pos = wl_put_str(dir(wl_tx_buf), pos, iface);
+    pos = wl_put_u32(dir(wl_tx_buf), pos, ver);
+    pos = wl_put_u32(dir(wl_tx_buf), pos, new_id);
+    wl_enviar_hdr(2, 0, pos);
+
+funcion wl_traducir_tecla(kc: ent64) -> ent64:
+    segun kc:
+        caso 1:
+            retornar 27;
+        caso 17:
+            retornar 119;
+        caso 30:
+            retornar 97;
+        caso 31:
+            retornar 115;
+        caso 32:
+            retornar 100;
+        caso 57:
+            retornar 32;
+        caso 28:
+            retornar 65293;
+        caso 12:
+            retornar 45;
+        caso 19:
+            retornar 114;
+        caso 25:
+            retornar 112;
+        caso 33:
+            retornar 102;
+        caso 34:
+            retornar 103;
+        caso 50:
+            retornar 109;
+        caso 16:
+            retornar 113;
+        caso 18:
+            retornar 101;
+        caso 87:
+            retornar 65480;
+        caso 103:
+            retornar 65362;
+        caso 105:
+            retornar 65361;
+        caso 106:
+            retornar 65363;
+        caso 108:
+            retornar 65364;
+        defecto:
+            si kc >= 2 && kc <= 10:
+                retornar 49 + (kc - 2);
+            si kc == 11:
+                retornar 48;
+            retornar kc;
+
+funcion wl_destruir_shm():
+    para i en 0..3:
+        si wl_buf_ids[i] != 0:
+            wl_enviar_hdr(wl_buf_ids[i], 0, 8);
+            wl_buf_ids[i] = 0;
+        wl_buf_busy[i] = falso;
+    si wl_pool_id != 0:
+        wl_enviar_hdr(wl_pool_id, 1, 8);
+        wl_pool_id = 0;
+    si wl_shm_ptr != nulo:
+        munmap(wl_shm_ptr, wl_shm_tam);
+        wl_shm_ptr = nulo;
+        wl_shm_tam = 0;
+    wl_back_idx = 0;
+    wl_frame_pix = 0;
+    wl_draw_off = 0;
+
+funcion wl_crear_shm(w: ent64, h: ent64) -> logico:
+    wl_destruir_shm();
+    variable frame_tam: ent64 = w * h * 4;
+    variable tam: ent64 = frame_tam * 3;
+    variable fd: ent64 = c_int(memfd_create("uxmal_wl", 0));
+    si fd < 0:
+        retornar falso;
+    si c_int(ftruncate(fd, tam)) < 0:
+        close(fd);
+        retornar falso;
+    variable ptr: puntero nat32 = mmap(0, tam, 3, 1, fd, 0);
+    si ent64(ptr) == -1 || ptr == nulo:
+        close(fd);
+        retornar falso;
+
+    wl_pool_id = wl_alloc_id();
+    para i en 0..3:
+        wl_buf_ids[i] = wl_alloc_id();
+        wl_buf_busy[i] = falso;
+
+    # wl_shm.create_pool(pool_id, fd, tam)
+    wl_put_u32(dir(wl_tx_buf), 0, wl_shm_id);
+    wl_put_u32(dir(wl_tx_buf), 4, (16 << 16) | 0);
+    wl_put_u32(dir(wl_tx_buf), 8, wl_pool_id);
+    wl_put_u32(dir(wl_tx_buf), 12, tam);
+    wl_enviar_fd(dir(wl_tx_buf), 16, fd);
+    close(fd);
+
+    # Crear 3 wl_buffer para triple buffering sin parpadeos
+    para i en 0..3:
+        wl_put_u32(dir(wl_tx_buf), 8, wl_buf_ids[i]);
+        wl_put_u32(dir(wl_tx_buf), 12, i * frame_tam);
+        wl_put_u32(dir(wl_tx_buf), 16, w);
+        wl_put_u32(dir(wl_tx_buf), 20, h);
+        wl_put_u32(dir(wl_tx_buf), 24, w * 4);
+        wl_put_u32(dir(wl_tx_buf), 28, 1);
+        wl_enviar_hdr(wl_pool_id, 0, 32);
+
+    wl_shm_ptr = ptr;
+    wl_shm_tam = tam;
+    wl_ancho = w;
+    wl_alto = h;
+    wl_frame_pix = w * h;
+    wl_back_idx = 0;
+    wl_draw_off = 0;
+    retornar verdadero;
+
+funcion wl_procesar_msg(off: ent64, obj: ent64, op: ent64, tam: ent64):
+    si obj == 1:
+        si op == 0:
+            variable err_obj: ent64 = wl_get_u32(dir(wl_rx_buf), off + 8);
+            variable err_cod: ent64 = wl_get_u32(dir(wl_rx_buf), off + 12);
+            wl_abierta = falso;
+            si err_obj > 0 || err_cod > 0:
+                wl_tecla_ult = err_obj * 1000 + err_cod;
+    sino_si obj == 2 && op == 0 && tam >= 16:
+        variable gname: ent64 = wl_get_u32(dir(wl_rx_buf), off + 8);
+        variable slen: ent64 = wl_get_u32(dir(wl_rx_buf), off + 12);
+        variable pad: ent64 = ((slen + 3) / 4) * 4;
+        variable ver: ent64 = wl_get_u32(dir(wl_rx_buf), off + 16 + pad);
+        si wl_txt_igual(dir(wl_rx_buf), off + 16, slen, "wl_compositor"):
+            variable bv: ent64 = ver;
+            si bv > 4:
+                bv = 4;
+            wl_comp_id = wl_alloc_id();
+            wl_bind_global(gname, "wl_compositor", bv, wl_comp_id);
+        sino_si wl_txt_igual(dir(wl_rx_buf), off + 16, slen, "wl_shm"):
+            wl_shm_id = wl_alloc_id();
+            wl_bind_global(gname, "wl_shm", 1, wl_shm_id);
+        sino_si wl_txt_igual(dir(wl_rx_buf), off + 16, slen, "xdg_wm_base"):
+            wl_xdg_id = wl_alloc_id();
+            wl_bind_global(gname, "xdg_wm_base", 1, wl_xdg_id);
+        sino_si wl_txt_igual(dir(wl_rx_buf), off + 16, slen, "wl_seat"):
+            variable sv: ent64 = ver;
+            si sv > 5:
+                sv = 5;
+            wl_seat_id = wl_alloc_id();
+            wl_bind_global(gname, "wl_seat", sv, wl_seat_id);
+    sino_si obj == 3 && op == 0:
+        wl_sync_ok = verdadero;
+    sino_si wl_xdg_id != 0 && obj == wl_xdg_id && op == 0 && tam >= 12:
+        # xdg_wm_base.ping -> pong
+        variable serial: ent64 = wl_get_u32(dir(wl_rx_buf), off + 8);
+        wl_enviar_1arg(wl_xdg_id, 3, serial);
+    sino_si wl_seat_id != 0 && obj == wl_seat_id && op == 0 && tam >= 12:
+        variable caps: ent64 = wl_get_u32(dir(wl_rx_buf), off + 8);
+        si (caps & 1) != 0 && wl_ptr_id == 0:
+            wl_ptr_id = wl_alloc_id();
+            wl_enviar_1arg(wl_seat_id, 0, wl_ptr_id);
+        si (caps & 2) != 0 && wl_kbd_id == 0:
+            wl_kbd_id = wl_alloc_id();
+            wl_enviar_1arg(wl_seat_id, 1, wl_kbd_id);
+    sino_si wl_xs_id != 0 && obj == wl_xs_id && op == 0 && tam >= 12:
+        # xdg_surface.configure -> ack_configure
+        variable serial: ent64 = wl_get_u32(dir(wl_rx_buf), off + 8);
+        wl_enviar_1arg(wl_xs_id, 4, serial);
+        variable tw: ent64 = wl_pend_w;
+        variable th: ent64 = wl_pend_h;
+        si (tw <= 0 || th <= 0) && !wl_fs && wl_orig_w > 0 && wl_orig_h > 0:
+            tw = wl_orig_w;
+            th = wl_orig_h;
+        si tw > 0 && th > 0 && (tw != wl_ancho || th != wl_alto):
+            wl_crear_shm(tw, th);
+        wl_pend_w = 0;
+        wl_pend_h = 0;
+        wl_config_listo = verdadero;
+    sino_si wl_xt_id != 0 && obj == wl_xt_id:
+        si op == 0 && tam >= 16:
+            wl_pend_w = wl_get_i32(dir(wl_rx_buf), off + 8);
+            wl_pend_h = wl_get_i32(dir(wl_rx_buf), off + 12);
+            si tam >= 20:
+                variable st_bytes: ent64 = wl_get_u32(dir(wl_rx_buf), off + 16);
+                variable st_cnt: ent64 = st_bytes / 4;
+                variable hay_fs: logico = falso;
+                para si_idx en 0..st_cnt:
+                    si off + 20 + si_idx * 4 + 4 <= off + tam:
+                        si wl_get_u32(dir(wl_rx_buf), off + 20 + si_idx * 4) == 2:
+                            hay_fs = verdadero;
+                wl_fs = hay_fs;
+        sino_si op == 1:
+            wl_abierta = falso;
+    sino_si op == 0 && ((wl_buf_ids[0] != 0 && obj == wl_buf_ids[0]) || (wl_buf_ids[1] != 0 && obj == wl_buf_ids[1]) || (wl_buf_ids[2] != 0 && obj == wl_buf_ids[2])):
+        para bi en 0..3:
+            si obj == wl_buf_ids[bi]:
+                wl_buf_busy[bi] = falso;
+    sino_si wl_ptr_id != 0 && obj == wl_ptr_id:
+        si op == 2 && tam >= 20:
+            wl_raton_x = wl_get_i32(dir(wl_rx_buf), off + 12) >> 8;
+            wl_raton_y = wl_get_i32(dir(wl_rx_buf), off + 16) >> 8;
+        sino_si op == 3 && tam >= 24:
+            variable btn: ent64 = wl_get_u32(dir(wl_rx_buf), off + 16);
+            variable st: ent64 = wl_get_u32(dir(wl_rx_buf), off + 20);
+            si btn == 272 && st == 1:
+                wl_clic_btn = 1;
+    sino_si wl_kbd_id != 0 && obj == wl_kbd_id:
+        si op == 3 && tam >= 24:
+            variable kc: ent64 = wl_get_u32(dir(wl_rx_buf), off + 16);
+            variable st: ent64 = wl_get_u32(dir(wl_rx_buf), off + 20);
+            si st == 1:
+                wl_tecla_ult = wl_traducir_tecla(kc);
+
+funcion wl_bombear(timeout_ms: ent64):
+    si wl_fd < 0:
+        retornar;
+    variable pfd: WlPollFd = WlPollFd { fd: ent32(wl_fd), events: 1, revents: 0 };
+    mientras poll(dir(pfd), 1, timeout_ms) > 0:
+        timeout_ms = 0;
+        variable esp: ent64 = 16384 - wl_rx_len;
+        si esp <= 0:
+            romper;
+        variable n: ent64 = recv(wl_fd, dir(wl_rx_buf) + wl_rx_len, esp, 0);
+        si n <= 0:
+            si n == 0:
+                wl_abierta = falso;
+            romper;
+        wl_rx_len += n;
+
+        variable off: ent64 = 0;
+        mientras off + 8 <= wl_rx_len:
+            variable obj: ent64 = wl_get_u32(dir(wl_rx_buf), off);
+            variable hdr: ent64 = wl_get_u32(dir(wl_rx_buf), off + 4);
+            variable op: ent64 = hdr & 0xFFFF;
+            variable tam: ent64 = (hdr >> 16) & 0xFFFF;
+            si tam < 8 || off + tam > wl_rx_len:
+                romper;
+            wl_procesar_msg(off, obj, op, tam);
+            off += tam;
+
+        si off > 0:
+            variable rest: ent64 = wl_rx_len - off;
+            para i en 0..rest:
+                wl_rx_buf[i] = wl_rx_buf[off + i];
+            wl_rx_len = rest;
+
+publico funcion color(r: ent64, g: ent64, b: ent64) -> ent64:
+    retornar ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
+
+publico funcion abrir(titulo: texto, ancho: ent64, alto: ent64) -> logico:
+    variable rt: texto = getenv("XDG_RUNTIME_DIR");
+    variable wd: texto = getenv("WAYLAND_DISPLAY");
+    si rt == nulo:
+        retornar falso;
+    si wd == nulo || wd[0] == '\0':
+        wd = "wayland-0";
+
+    variable sa: nat8[110];
+    para i en 0..110:
+        sa[i] = 0;
+    sa[0] = 1;
+    sa[1] = 0;
+    variable pos: ent64 = 2;
+    variable i: ent64 = 0;
+    mientras rt[i] != '\0' && pos < 107:
+        sa[pos] = nat8(rt[i]);
+        pos += 1;
+        i += 1;
+    sa[pos] = nat8('/');
+    pos += 1;
+    i = 0;
+    mientras wd[i] != '\0' && pos < 108:
+        sa[pos] = nat8(wd[i]);
+        pos += 1;
+        i += 1;
+    sa[pos] = 0;
+
+    wl_fd = c_int(socket(1, 1, 0));
+    si wl_fd < 0:
+        retornar falso;
+    si c_int(connect(wl_fd, dir(sa), 2 + pos - 2 + 1)) < 0:
+        close(wl_fd);
+        wl_fd = -1;
+        retornar falso;
+
+    wl_abierta = verdadero;
+    wl_fs = falso;
+    wl_rx_len = 0;
+    wl_comp_id = 0;
+    wl_shm_id = 0;
+    wl_xdg_id = 0;
+    wl_seat_id = 0;
+    wl_surf_id = 0;
+    wl_xs_id = 0;
+    wl_xt_id = 0;
+    wl_ptr_id = 0;
+    wl_kbd_id = 0;
+    wl_sync_ok = falso;
+    wl_config_listo = falso;
+    wl_pend_w = 0;
+    wl_pend_h = 0;
+    wl_tecla_ult = 0;
+    wl_clic_btn = 0;
+    wl_next_id = 4;
+
+    # wl_display(1).get_registry(2) y sync(3)
+    wl_enviar_1arg(1, 1, 2);
+    wl_enviar_1arg(1, 0, 3);
+    variable tries: ent64 = 0;
+    mientras !wl_sync_ok && wl_abierta && tries < 50:
+        wl_bombear(20);
+        tries += 1;
+
+    si wl_comp_id == 0 || wl_shm_id == 0 || wl_xdg_id == 0:
+        cerrar();
+        retornar falso;
+
+    # Crear wl_surface, xdg_surface, xdg_toplevel secuencialmente
+    wl_surf_id = wl_alloc_id();
+    wl_xs_id = wl_alloc_id();
+    wl_xt_id = wl_alloc_id();
+    wl_enviar_1arg(wl_comp_id, 0, wl_surf_id);
+    wl_enviar_2arg(wl_xdg_id, 2, wl_xs_id, wl_surf_id);
+    wl_enviar_1arg(wl_xs_id, 1, wl_xt_id);
+
+    # xdg_toplevel.set_title
+    variable tpos: ent64 = wl_put_str(dir(wl_tx_buf), 8, titulo);
+    wl_enviar_hdr(wl_xt_id, 2, tpos);
+
+    # wl_surface.commit
+    wl_enviar_hdr(wl_surf_id, 6, 8);
+
+    tries = 0;
+    mientras !wl_config_listo && wl_abierta && tries < 50:
+        wl_bombear(20);
+        tries += 1;
+
+    wl_orig_w = ancho;
+    wl_orig_h = alto;
+    si !wl_crear_shm(ancho, alto):
+        cerrar();
+        retornar falso;
+
+    retornar wl_abierta;
+
+publico funcion abierta() -> logico:
+    retornar wl_abierta;
+
+publico funcion procesar_eventos() -> ent64:
+    si !wl_abierta || wl_fd < 0:
+        retornar 0;
+    wl_tecla_ult = 0;
+    wl_clic_btn = 0;
+    wl_bombear(0);
+    retornar wl_tecla_ult;
+
+publico funcion tecla() -> ent64:
+    retornar wl_tecla_ult;
+
+publico funcion clic() -> ent64:
+    retornar wl_clic_btn;
+
+publico funcion raton_x() -> ent64:
+    retornar wl_raton_x;
+
+publico funcion raton_y() -> ent64:
+    retornar wl_raton_y;
+
+publico funcion ancho() -> ent64:
+    retornar wl_ancho;
+
+publico funcion alto() -> ent64:
+    retornar wl_alto;
+
+publico funcion es_pantalla_completa() -> logico:
+    retornar wl_fs;
+
+publico funcion pantalla_completa(activo: logico):
+    si !wl_abierta || wl_xt_id == 0:
+        retornar;
+    si activo:
+        # xdg_toplevel.set_fullscreen(output=0)
+        wl_enviar_1arg(wl_xt_id, 11, 0);
+    sino:
+        # xdg_toplevel.unset_fullscreen
+        wl_enviar_hdr(wl_xt_id, 12, 8);
+    wl_enviar_hdr(wl_surf_id, 6, 8);
+    wl_fs = activo;
+
+publico funcion alternar_pantalla_completa() -> logico:
+    pantalla_completa(!wl_fs);
+    retornar wl_fs;
+
+publico funcion limpiar(c: ent64):
+    si wl_shm_ptr == nulo:
+        retornar;
+    variable col32: nat32 = nat32(c);
+    variable ini: ent64 = wl_draw_off;
+    variable fin: ent64 = wl_draw_off + wl_frame_pix;
+    para i en ini..fin:
+        wl_shm_ptr[i] = col32;
+
+publico funcion pixel(x: ent64, y: ent64, c: ent64):
+    si wl_shm_ptr == nulo:
+        retornar;
+    si x >= 0 && x < wl_ancho && y >= 0 && y < wl_alto:
+        wl_shm_ptr[wl_draw_off + y * wl_ancho + x] = nat32(c);
+
+publico funcion rectangulo(x: ent64, y: ent64, w: ent64, h: ent64, c: ent64):
+    si wl_shm_ptr == nulo || w <= 0 || h <= 0:
+        retornar;
+    variable x0: ent64 = x;
+    variable y0: ent64 = y;
+    variable x1: ent64 = x + w;
+    variable y1: ent64 = y + h;
+    si x0 < 0:
+        x0 = 0;
+    si y0 < 0:
+        y0 = 0;
+    si x1 > wl_ancho:
+        x1 = wl_ancho;
+    si y1 > wl_alto:
+        y1 = wl_alto;
+    si x0 >= x1 || y0 >= y1:
+        retornar;
+    variable col32: nat32 = nat32(c);
+    para yy en y0..y1:
+        variable base: ent64 = wl_draw_off + yy * wl_ancho;
+        para xx en x0..x1:
+            wl_shm_ptr[base + xx] = col32;
+
+funcion glifo_5x7(ch: carac) -> ent64:
+    variable c: ent64 = ent64(ch);
+    si c >= 97 && c <= 122:
+        c -= 32;
+    # Cada glifo: 5 columnas de 7 bits (col0 en bits 0..6, ..., col4 en bits 28..34)
+    segun c:
+        caso 32:
+            retornar 0;
+        caso 43:
+            retornar 0x0407C4008;
+        caso 45:
+            retornar 0x040404040;
+        caso 46:
+            retornar 0x0000C0000;
+        caso 47:
+            retornar 0x020408100;
+        caso 58:
+            retornar 0x000360000;
+        caso 124:
+            retornar 0x0007F0000;
+        caso 48:
+            retornar 0x3E4549513E;
+        caso 49:
+            retornar 0x00407F4200;
+        caso 50:
+            retornar 0x4649516142;
+        caso 51:
+            retornar 0x3649494922;
+        caso 52:
+            retornar 0x107F121418;
+        caso 53:
+            retornar 0x3949494927;
+        caso 54:
+            retornar 0x3049494A3C;
+        caso 55:
+            retornar 0x0305097101;
+        caso 56:
+            retornar 0x3649494936;
+        caso 57:
+            retornar 0x1E29494906;
+        caso 65:
+            retornar 0x7E0909097E;
+        caso 66:
+            retornar 0x364949497F;
+        caso 67:
+            retornar 0x224141413E;
+        caso 68:
+            retornar 0x3E4141417F;
+        caso 69:
+            retornar 0x414949497F;
+        caso 70:
+            retornar 0x010909097F;
+        caso 71:
+            retornar 0x3A4941413E;
+        caso 72:
+            retornar 0x7F0808087F;
+        caso 73:
+            retornar 0x00417F4100;
+        caso 74:
+            retornar 0x013F414020;
+        caso 75:
+            retornar 0x412214087F;
+        caso 76:
+            retornar 0x404040407F;
+        caso 77:
+            retornar 0x7F020C027F;
+        caso 78:
+            retornar 0x7F100C027F;
+        caso 79:
+            retornar 0x3E4141413E;
+        caso 80:
+            retornar 0x060909097F;
+        caso 81:
+            retornar 0x5E2151413E;
+        caso 82:
+            retornar 0x462919097F;
+        caso 83:
+            retornar 0x3249494926;
+        caso 84:
+            retornar 0x01017F0101;
+        caso 85:
+            retornar 0x3F4040403F;
+        caso 86:
+            retornar 0x1F2040201F;
+        caso 87:
+            retornar 0x3F4038403F;
+        caso 88:
+            retornar 0x6314081463;
+        caso 89:
+            retornar 0x0708700807;
+        caso 90:
+            retornar 0x4345495161;
+        defecto:
+            retornar 0x000000000;
+
+publico funcion texto_en(x: ent64, y: ent64, s: texto, c: ent64):
+    si wl_shm_ptr == nulo || s == nulo:
+        retornar;
+    variable col32: nat32 = nat32(c);
+    variable cur_x: ent64 = x;
+    variable top_y: ent64 = y - 10;
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        variable g: ent64 = glifo_5x7(s[i]);
+        para col_i en 0..5:
+            variable bits: ent64 = (g >> (col_i * 8)) & 0x7F;
+            para fil_i en 0..7:
+                si ((bits >> fil_i) & 1) != 0:
+                    variable px0: ent64 = cur_x + col_i;
+                    variable py0: ent64 = top_y + fil_i;
+                    si px0 >= 0 && px0 < wl_ancho && py0 >= 0 && py0 < wl_alto:
+                        wl_shm_ptr[wl_draw_off + py0 * wl_ancho + px0] = col32;
+        cur_x += 6;
+        i += 1;
+
+publico funcion presentar():
+    si !wl_abierta || wl_surf_id == 0 || wl_buf_ids[wl_back_idx] == 0:
+        retornar;
+    variable bid: ent64 = wl_buf_ids[wl_back_idx];
+    # wl_surface.attach(bid, 0, 0)
+    wl_put_u32(dir(wl_tx_buf), 8, bid);
+    wl_put_u32(dir(wl_tx_buf), 12, 0);
+    wl_put_u32(dir(wl_tx_buf), 16, 0);
+    wl_enviar_hdr(wl_surf_id, 1, 20);
+    # wl_surface.damage(0, 0, wl_ancho, wl_alto)
+    wl_put_u32(dir(wl_tx_buf), 8, 0);
+    wl_put_u32(dir(wl_tx_buf), 12, 0);
+    wl_put_u32(dir(wl_tx_buf), 16, wl_ancho);
+    wl_put_u32(dir(wl_tx_buf), 20, wl_alto);
+    wl_enviar_hdr(wl_surf_id, 2, 24);
+    # wl_surface.commit()
+    wl_enviar_hdr(wl_surf_id, 6, 8);
+    wl_buf_busy[wl_back_idx] = verdadero;
+
+    # Seleccionar siguiente búfer libre (esperando brevemente si los 3 están ocupados)
+    wl_bombear(0);
+    variable sig: ent64 = -1;
+    variable intentos: ent64 = 0;
+    mientras sig < 0 && intentos < 4:
+        para i en 1..=3:
+            variable cand: ent64 = (wl_back_idx + i) % 3;
+            si !wl_buf_busy[cand]:
+                sig = cand;
+                romper;
+        si sig < 0:
+            wl_bombear(4);
+        intentos += 1;
+    si sig < 0:
+        sig = (wl_back_idx + 1) % 3;
+    wl_back_idx = sig;
+    wl_draw_off = wl_back_idx * wl_frame_pix;
+
+publico funcion cerrar():
+    wl_destruir_shm();
+    si wl_fd >= 0:
+        close(wl_fd);
+        wl_fd = -1;
+    wl_abierta = falso;

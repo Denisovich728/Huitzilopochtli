@@ -1,0 +1,6 @@
+# Modulo estandar tenoch.archivo (interfaz publica v1)
+
+publico externa funcion leelo(ruta: texto) -> texto;
+publico externa funcion escribelo(ruta: texto, contenido: texto) -> ent64;
+publico externa funcion verificalo(ruta: texto) -> logico;
+publico externa funcion borralo(ruta: texto) -> ent64;

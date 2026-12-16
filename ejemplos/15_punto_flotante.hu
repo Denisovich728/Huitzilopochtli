@@ -1,0 +1,22 @@
+# [V1] Ejemplo 15: Punto flotante nativo SSE2 (real32 y real64)
+codice<tenoch.consola>;
+codice<tenoch.mate>;
+
+global PI: real64 = 3.141592653589793;
+
+funcion area_circulo(radio: real64) -> real64:
+    retornar PI * radio * radio;
+
+funcion hipotenusa(a: real32, b: real32) -> real32:
+    retornar mate.raizcuadrada(a * a + b * b);
+
+funcion principal() -> ent32:
+    variable area: real64 = area_circulo(2.5);
+    variable h: real32 = hipotenusa(3.0, 4.0);
+
+    consola.escribir("Area = ");
+    consola.escribir_real(area);
+    consola.escribir(", H = ");
+    consola.escribir_real(real64(h));
+    consola.escribir("\n");
+    retornar 0;

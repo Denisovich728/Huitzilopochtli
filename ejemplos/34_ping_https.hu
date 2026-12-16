@@ -1,0 +1,142 @@
+# Ejemplo 34: Ping TCP a una URL HTTPS (o HTTP / host) usando chichen.red
+# Uso:
+#   ./xochi compilemos ejemplos/34_ping_https.hu -o ping_https
+#   ./ping_https https://google.com
+#   o ejecutar sin argumentos para ingresar la URL por teclado.
+
+codice<tenoch.consola>;
+codice<tenoch.sistema>;
+codice<chichen.red>;
+
+funcion empieza_con(s: texto, ini: ent64, pref: texto) -> logico:
+    variable j: ent64 = 0;
+    mientras pref[j] != '\0':
+        si s[ini + j] == '\0' || s[ini + j] != pref[j]:
+            retornar falso;
+        j += 1;
+    retornar verdadero;
+
+funcion extraer_host_y_puerto(url: texto, host_out: puntero carac) -> ent64:
+    variable i: ent64 = 0;
+    mientras url[i] == ' ' || url[i] == '\t' || url[i] == '\r' || url[i] == '\n':
+        i += 1;
+
+    variable puerto: ent64 = 443;
+    si empieza_con(url, i, "https://"):
+        puerto = 443;
+        i += 8;
+    sino_si empieza_con(url, i, "http://"):
+        puerto = 80;
+        i += 7;
+
+    variable h: ent64 = 0;
+    mientras url[i] != '\0' && url[i] != '/' && url[i] != '?' && url[i] != '#' && url[i] != ':' && url[i] != ' ' && url[i] != '\r' && url[i] != '\n':
+        si h < 254:
+            host_out[h] = url[i];
+            h += 1;
+        i += 1;
+    host_out[h] = '\0';
+
+    si url[i] == ':':
+        i += 1;
+        variable p: ent64 = 0;
+        variable hay_dig: logico = falso;
+        mientras url[i] >= '0' && url[i] <= '9':
+            p = p * 10 + (ent64(url[i]) - 48);
+            hay_dig = verdadero;
+            i += 1;
+        si hay_dig && p > 0 && p <= 65535:
+            puerto = p;
+
+    retornar puerto;
+
+funcion principal() -> ent64:
+    variable url: texto = "";
+    si sistema.queargumentos() >= 2:
+        url = sistema.cualargumento(1);
+    sino:
+        consola.escribir("Ingresa URL (ej. https://google.com): ");
+        url = consola.leer_linea();
+
+    variable host: carac[256];
+    variable puerto: ent64 = extraer_host_y_puerto(url, dir(host));
+    si host[0] == '\0':
+        consola.escribir("URL invalida.\n");
+        retornar 1;
+
+    si !red.iniciar():
+        consola.escribir("No se pudo iniciar red.\n");
+        retornar 1;
+
+    variable ip: carac[64];
+    si !red.resolver(dir(host), dir(ip)):
+        consola.escribir("No se pudo resolver DNS para: ");
+        consola.escribir(dir(host));
+        consola.escribir("\n");
+        red.finalizar();
+        retornar 1;
+
+    consola.escribir("PING ");
+    consola.escribir(dir(host));
+    consola.escribir(" (");
+    consola.escribir(dir(ip));
+    consola.escribir(":");
+    consola.escribir_ent(puerto);
+    consola.escribir(")\n");
+
+    variable ok: ent64 = 0;
+    variable min_ms: ent64 = 0;
+    variable max_ms: ent64 = 0;
+    variable suma_ms: ent64 = 0;
+
+    para seq en 1..=4:
+        variable t0: ent64 = red.ahora_ms();
+        variable sock: ent64 = red.conectar(dir(ip), puerto);
+        variable t1: ent64 = red.ahora_ms();
+        variable dt: ent64 = t1 - t0;
+
+        consola.escribir("seq=");
+        consola.escribir_ent(seq);
+        si sock >= 0:
+            red.cerrar(sock);
+            consola.escribir(" -> ");
+            consola.escribir(dir(ip));
+            consola.escribir(":");
+            consola.escribir_ent(puerto);
+            consola.escribir(" tiempo=");
+            consola.escribir_ent(dt);
+            consola.escribir(" ms\n");
+
+            si ok == 0 || dt < min_ms:
+                min_ms = dt;
+            si ok == 0 || dt > max_ms:
+                max_ms = dt;
+            suma_ms += dt;
+            ok += 1;
+        sino:
+            consola.escribir(" -> sin respuesta\n");
+
+        si seq < 4:
+            sistema.dormir_ms(300);
+
+    consola.escribir("\n--- ");
+    consola.escribir(dir(host));
+    consola.escribir(" ---\n");
+    consola.escribir("Enviados: 4, Exitosos: ");
+    consola.escribir_ent(ok);
+    consola.escribir(", Perdidos: ");
+    consola.escribir_ent(4 - ok);
+    consola.escribir("\n");
+    si ok > 0:
+        consola.escribir("RTT (ms): min=");
+        consola.escribir_ent(min_ms);
+        consola.escribir(", prom=");
+        consola.escribir_ent(suma_ms / ok);
+        consola.escribir(", max=");
+        consola.escribir_ent(max_ms);
+        consola.escribir("\n");
+
+    red.finalizar();
+    si ok == 0:
+        retornar 1;
+    retornar 0;

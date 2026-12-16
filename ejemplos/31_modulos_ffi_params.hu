@@ -1,0 +1,20 @@
+códice<tenoch.consola>;
+códice<pruebas.mod_mate_extra>;
+
+externa funcion funcion_no_llamada(x: ent64) -> ent64;
+
+función local10(a: ent64, b: ent64, c: ent64, d: ent64, e: ent64, f: ent64, g: ent64, h: ent64, i: ent64, j: ent64) -> ent64:
+    retornar (a * 1) + (b * 2) + (c * 3) + (d * 4) + (e * 5) + (f * 6) + (g * 7) + (h * 8) + (i * 9) + (j * 10);
+
+función principal() -> ent64:
+    variable s8: ent64 = mod_mate_extra.suma8(1, 2, 3, 4, 5, 6, 7, 8);
+    variable s10: ent64 = mod_mate_extra.suma10(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
+    variable l10: ent64 = local10(1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+    consola.escribir("s8=");
+    consola.escribir_ent(s8);
+    consola.escribir(" s10=");
+    consola.escribir_ent(s10);
+    consola.escribir(" l10=");
+    consola.escribir_ent(l10);
+    consola.escribir("\n");
+    retornar 0;

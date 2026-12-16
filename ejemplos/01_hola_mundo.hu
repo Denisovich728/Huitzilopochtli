@@ -1,0 +1,6 @@
+# [SEMILLA] Ejemplo 01: Hola mundo minimo con Tenoch
+codice<tenoch.consola>;
+
+funcion principal() -> ent64:
+    consola.escribir("Hola Jarron Isntetico deja de jugar silson sin mi. !\n");
+    retornar 0;

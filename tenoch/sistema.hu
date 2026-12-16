@@ -1,0 +1,7 @@
+# Modulo estandar tenoch.sistema (interfaz publica v1)
+
+publico externa funcion queargumentos() -> ent64;
+publico externa funcion cualargumento(i: ent64) -> texto;
+publico externa funcion terminalo(codigo: ent64);
+publico externa funcion quees(nombre: texto) -> texto;
+publico externa funcion dormir_ms(ms: ent64);

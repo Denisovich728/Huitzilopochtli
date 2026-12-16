@@ -1,0 +1,290 @@
+# Ejemplo 35: Juego Snake con interfaz gráfica nativa (códice uxmal.ventana)
+# Ejecuta con: ./xochi ejecutemos ejemplos/35_snake_gui.hu
+
+códice<tenoch.consola>;
+códice<tenoch.sistema>;
+códice<uxmal.ventana>;
+
+constante COLS: ent64 = 24;
+constante FILAS: ent64 = 18;
+constante CELDA: ent64 = 24;
+constante MARGEN: ent64 = 16;
+constante BARRA_H: ent64 = 44;
+constante VENT_W: ent64 = 608;
+constante VENT_H: ent64 = 492;
+constante MAX_LARGO: ent64 = 432;
+
+global serp_x: ent64[432];
+global serp_y: ent64[432];
+global largo: ent64 = 4;
+global dx: ent64 = 1;
+global dy: ent64 = 0;
+global sig_dx: ent64 = 1;
+global sig_dy: ent64 = 0;
+
+global comida_x: ent64 = 15;
+global comida_y: ent64 = 9;
+global puntos: ent64 = 0;
+global record: ent64 = 0;
+global perdido: lógico = falso;
+global pausado: lógico = falso;
+global semilla: ent64 = 987654321;
+
+función azar(limite: ent64) -> ent64:
+    semilla = (semilla * 1103515245 + 12345) & 0x7FFFFFFF;
+    retornar (semilla / 16) % limite;
+
+función esta_en_serpiente(x: ent64, y: ent64) -> lógico:
+    para i en 0..largo:
+        si serp_x[i] == x && serp_y[i] == y:
+            retornar verdadero;
+    retornar falso;
+
+función colocar_comida():
+    variable intentos: ent64 = 0;
+    mientras intentos < 1000:
+        variable cx: ent64 = azar(COLS);
+        variable cy: ent64 = azar(FILAS);
+        si !esta_en_serpiente(cx, cy):
+            comida_x = cx;
+            comida_y = cy;
+            retornar;
+        intentos += 1;
+    para y en 0..FILAS:
+        para x en 0..COLS:
+            si !esta_en_serpiente(x, y):
+                comida_x = x;
+                comida_y = y;
+                retornar;
+
+función escribir_txt(buf: puntero carac, pos: ent64, s: texto) -> ent64:
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        buf[pos] = s[i];
+        pos += 1;
+        i += 1;
+    retornar pos;
+
+función escribir_num(buf: puntero carac, pos: ent64, n: ent64) -> ent64:
+    si n == 0:
+        buf[pos] = '0';
+        retornar pos + 1;
+    variable tmp: carac[24];
+    variable k: ent64 = 0;
+    variable v: ent64 = n;
+    mientras v > 0:
+        tmp[k] = carac(48 + (v % 10));
+        k += 1;
+        v /= 10;
+    mientras k > 0:
+        k -= 1;
+        buf[pos] = tmp[k];
+        pos += 1;
+    retornar pos;
+
+función armar_hud(buf: puntero carac):
+    variable p: ent64 = 0;
+    p = escribir_txt(buf, p, "Puntos: ");
+    p = escribir_num(buf, p, puntos);
+    p = escribir_txt(buf, p, "   Record: ");
+    p = escribir_num(buf, p, record);
+    p = escribir_txt(buf, p, "   |  WASD/Flechas  P:Pausa  R:Reiniciar  ESC:Salir");
+    buf[p] = '\0';
+
+función reiniciar():
+    largo = 4;
+    variable cx: ent64 = COLS / 2;
+    variable cy: ent64 = FILAS / 2;
+    para i en 0..largo:
+        serp_x[i] = cx - i;
+        serp_y[i] = cy;
+    dx = 1;
+    dy = 0;
+    sig_dx = 1;
+    sig_dy = 0;
+    puntos = 0;
+    perdido = falso;
+    pausado = falso;
+    colocar_comida();
+
+función dibujar():
+    variable fondo: ent64 = ventana.color(24, 24, 37);
+    variable barra: ent64 = ventana.color(49, 50, 68);
+    variable borde: ent64 = ventana.color(88, 91, 112);
+    variable tab_a: ent64 = ventana.color(30, 30, 46);
+    variable tab_b: ent64 = ventana.color(35, 35, 53);
+    variable rojo: ent64 = ventana.color(243, 139, 168);
+    variable hoja: ent64 = ventana.color(166, 227, 161);
+    variable cuerpo: ent64 = ventana.color(64, 160, 110);
+    variable cabeza: ent64 = ventana.color(166, 227, 161);
+    variable blanco: ent64 = ventana.color(205, 214, 244);
+    variable oscuro: ent64 = ventana.color(17, 17, 27);
+    variable aviso: ent64 = ventana.color(249, 226, 175);
+
+    ventana.limpiar(fondo);
+
+    # Barra superior HUD
+    ventana.rectangulo(0, 0, VENT_W, BARRA_H, barra);
+    variable hud: carac[128];
+    armar_hud(dir(hud));
+    ventana.texto_en(16, 27, dir(hud), blanco);
+
+    # Borde y tablero ajedrezado
+    ventana.rectangulo(MARGEN - 2, BARRA_H + 8 - 2, COLS * CELDA + 4, FILAS * CELDA + 4, borde);
+    variable ox: ent64 = MARGEN;
+    variable oy: ent64 = BARRA_H + 8;
+
+    para y en 0..FILAS:
+        para x en 0..COLS:
+            variable col_c: ent64 = tab_a;
+            si ((x + y) & 1) == 1:
+                col_c = tab_b;
+            ventana.rectangulo(ox + x * CELDA, oy + y * CELDA, CELDA, CELDA, col_c);
+
+    # Comida
+    variable fx: ent64 = ox + comida_x * CELDA + 3;
+    variable fy: ent64 = oy + comida_y * CELDA + 3;
+    ventana.rectangulo(fx, fy, CELDA - 6, CELDA - 6, rojo);
+    ventana.rectangulo(fx + 6, fy - 2, 5, 4, hoja);
+
+    # Cuerpo de la serpiente (de cola a cabeza)
+    variable idx: ent64 = largo - 1;
+    mientras idx >= 1:
+        variable sx: ent64 = ox + serp_x[idx] * CELDA + 2;
+        variable sy: ent64 = oy + serp_y[idx] * CELDA + 2;
+        ventana.rectangulo(sx, sy, CELDA - 4, CELDA - 4, cuerpo);
+        idx -= 1;
+
+    # Cabeza con ojos según dirección
+    variable hx: ent64 = ox + serp_x[0] * CELDA + 1;
+    variable hy: ent64 = oy + serp_y[0] * CELDA + 1;
+    ventana.rectangulo(hx, hy, CELDA - 2, CELDA - 2, cabeza);
+
+    si dx == 1:
+        ventana.rectangulo(hx + 14, hy + 5, 4, 4, oscuro);
+        ventana.rectangulo(hx + 14, hy + 13, 4, 4, oscuro);
+    sino_si dx == -1:
+        ventana.rectangulo(hx + 4, hy + 5, 4, 4, oscuro);
+        ventana.rectangulo(hx + 4, hy + 13, 4, 4, oscuro);
+    sino_si dy == -1:
+        ventana.rectangulo(hx + 5, hy + 4, 4, 4, oscuro);
+        ventana.rectangulo(hx + 13, hy + 4, 4, 4, oscuro);
+    sino:
+        ventana.rectangulo(hx + 5, hy + 14, 4, 4, oscuro);
+        ventana.rectangulo(hx + 13, hy + 14, 4, 4, oscuro);
+
+    si pausado && !perdido:
+        ventana.rectangulo(VENT_W / 2 - 140, VENT_H / 2 - 24, 280, 48, barra);
+        ventana.texto_en(VENT_W / 2 - 110, VENT_H / 2 + 5, "PAUSA - P para continuar", aviso);
+
+    si perdido:
+        ventana.rectangulo(VENT_W / 2 - 165, VENT_H / 2 - 28, 330, 56, barra);
+        ventana.texto_en(VENT_W / 2 - 140, VENT_H / 2 + 5, "GAME OVER - R o ESPACIO para reiniciar", rojo);
+
+    ventana.presentar();
+
+función avanzar():
+    dx = sig_dx;
+    dy = sig_dy;
+
+    variable nx: ent64 = serp_x[0] + dx;
+    variable ny: ent64 = serp_y[0] + dy;
+
+    si nx < 0 || nx >= COLS || ny < 0 || ny >= FILAS:
+        perdido = verdadero;
+        retornar;
+
+    variable comio: lógico = (nx == comida_x && ny == comida_y);
+    variable limite: ent64 = largo - 1;
+    si comio:
+        limite = largo;
+
+    para i en 0..limite:
+        si serp_x[i] == nx && serp_y[i] == ny:
+            perdido = verdadero;
+            retornar;
+
+    si comio && largo < MAX_LARGO:
+        largo += 1;
+
+    variable i: ent64 = largo - 1;
+    mientras i > 0:
+        serp_x[i] = serp_x[i - 1];
+        serp_y[i] = serp_y[i - 1];
+        i -= 1;
+
+    serp_x[0] = nx;
+    serp_y[0] = ny;
+
+    si comio:
+        puntos += 1;
+        si puntos > record:
+            record = puntos;
+        colocar_comida();
+
+función principal() -> ent64:
+    si !ventana.abrir("Huitzilopochtli - Snake GUI (Uxmal)", VENT_W, VENT_H):
+        consola.escribir("No se pudo abrir la ventana gráfica\n");
+        retornar 1;
+
+    variable modo_prueba: texto = sistema.quees("UXMAL_TEST");
+    variable es_prueba: lógico = (modo_prueba[0] == '1');
+
+    reiniciar();
+    dibujar();
+
+    variable acum_ms: ent64 = 0;
+    variable cuadros: ent64 = 0;
+
+    mientras ventana.abierta():
+        variable t: ent64 = ventana.procesar_eventos();
+        si t == 27:
+            romper;
+        sino_si t == 119 || t == 87 || t == 65362:
+            si dy != 1:
+                sig_dx = 0;
+                sig_dy = -1;
+        sino_si t == 115 || t == 83 || t == 65364:
+            si dy != -1:
+                sig_dx = 0;
+                sig_dy = 1;
+        sino_si t == 97 || t == 65 || t == 65361:
+            si dx != 1:
+                sig_dx = -1;
+                sig_dy = 0;
+        sino_si t == 100 || t == 68 || t == 65363:
+            si dx != -1:
+                sig_dx = 1;
+                sig_dy = 0;
+        sino_si t == 112 || t == 80:
+            si !perdido:
+                pausado = !pausado;
+                dibujar();
+        sino_si t == 114 || t == 82:
+            reiniciar();
+            dibujar();
+            acum_ms = 0;
+        sino_si (t == 32 || t == 65293) && perdido:
+            reiniciar();
+            dibujar();
+            acum_ms = 0;
+
+        variable paso_ms: ent64 = 120 - puntos * 3;
+        si paso_ms < 56:
+            paso_ms = 56;
+
+        si !perdido && !pausado && acum_ms >= paso_ms:
+            avanzar();
+            dibujar();
+            acum_ms = 0;
+            cuadros += 1;
+            si es_prueba && cuadros >= 3:
+                romper;
+
+        sistema.dormir_ms(16);
+        acum_ms += 16;
+
+    ventana.cerrar();
+    si es_prueba:
+        consola.escribir("SNAKE_GUI_OK\n");
+    retornar 0;

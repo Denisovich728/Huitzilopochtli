@@ -1,0 +1,16 @@
+version: v0.9
+fecha: 2026-12-15T00:51:57-06:00
+nota: IR por función, optimizador multipasada (--ver-ir) y división mágica 64-bit
+tamanos:
+ 191108 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.9/xochiquetzal.hu
+ 669474 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.9/xochiquetzal_linux.asm
+ 751338 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.9/xochiquetzal_windows.asm
+ 136392 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.9/xochiquetzal_linux
+ 150016 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.9/xochiquetzal_windows.exe
+1898328 total
+sha256:
+f75aec75308a30496db5baaec66683735af7e67889b885559d988de94f98d5a2  xochiquetzal.hu
+1c7df315f6c4431c879537bab5ad64d6f94e2ff1e755051d70351b91eff485f4  xochiquetzal_linux.asm
+dea266ec1d264adc835682498e06c2c3b2dfb1f43b289b1990113092995ff53a  xochiquetzal_windows.asm
+87a5be79e35376f9c11e1a38984824d09f80890f4833741b686244957ae1743f  xochiquetzal_linux
+10b5f05972cca5dbb9e73671daf145335cc33a2a5cad245872c1b053932de98b  xochiquetzal_windows.exe

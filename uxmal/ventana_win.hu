@@ -1,0 +1,165 @@
+# Códice uxmal.ventana_win — Interfaz gráfica nativa para Windows (Win32 / GDI32)
+
+externa funcion CreateWindowExA(ex_estilo: ent64, clase: texto, titulo: texto, estilo: ent64, x: ent64, y: ent64, w: ent64, h: ent64, padre: ent64, menu: ent64, inst: ent64, param: ent64) -> ent64;
+externa funcion ShowWindow(hwnd: ent64, cmd: ent64) -> ent64;
+externa funcion IsWindow(hwnd: ent64) -> ent64;
+externa funcion DestroyWindow(hwnd: ent64) -> ent64;
+externa funcion PeekMessageA(msg: puntero ent64, hwnd: ent64, fmin: ent64, fmax: ent64, remover: ent64) -> ent64;
+externa funcion TranslateMessage(msg: puntero ent64) -> ent64;
+externa funcion DispatchMessageA(msg: puntero ent64) -> ent64;
+externa funcion GetDC(hwnd: ent64) -> ent64;
+externa funcion ReleaseDC(hwnd: ent64, hdc: ent64) -> ent64;
+externa funcion CreateSolidBrush(col: ent64) -> ent64;
+externa funcion FillRect(hdc: ent64, rc: puntero ent32, brush: ent64) -> ent64;
+externa funcion DeleteObject(obj: ent64) -> ent64;
+externa funcion SetTextColor(hdc: ent64, col: ent64) -> ent64;
+externa funcion SetBkMode(hdc: ent64, modo: ent64) -> ent64;
+externa funcion TextOutA(hdc: ent64, x: ent64, y: ent64, s: texto, lon: ent64) -> ent64;
+externa funcion GdiFlush() -> ent64;
+externa funcion GetSystemMetrics(idx: ent64) -> ent64;
+externa funcion SetWindowLongPtrA(hwnd: ent64, idx: ent64, val: ent64) -> ent64;
+externa funcion SetWindowPos(hwnd: ent64, after: ent64, x: ent64, y: ent64, cx: ent64, cy: ent64, flags: ent64) -> ent64;
+
+global hwnd_w32: ent64 = 0;
+global hdc_w32: ent64 = 0;
+global ancho_w32: ent64 = 0;
+global alto_w32: ent64 = 0;
+global orig_ancho_w32: ent64 = 0;
+global orig_alto_w32: ent64 = 0;
+global abierta_w32: logico = falso;
+global pantalla_completa_w32: logico = falso;
+global ultima_tecla_w32: ent64 = 0;
+global clic_btn_w32: ent64 = 0;
+global clic_x_w32: ent64 = 0;
+global clic_y_w32: ent64 = 0;
+global msg_w32: ent64[6];
+global rect_w32: ent32[4];
+
+funcion lon_texto_w32(s: texto) -> ent64:
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        i += 1;
+    retornar i;
+
+publico funcion color(r: ent64, g: ent64, b: ent64) -> ent64:
+    retornar (r & 255) | ((g & 255) << 8) | ((b & 255) << 16);
+
+publico funcion abrir(titulo: texto, ancho: ent64, alto: ent64) -> logico:
+    # WS_OVERLAPPEDWINDOW (0x00CF0000) | WS_VISIBLE (0x10000000)
+    hwnd_w32 = CreateWindowExA(0, "STATIC", titulo, 0x10CF0000, 100, 100, ancho, alto, 0, 0, 0, 0);
+    si hwnd_w32 == 0:
+        abierta_w32 = falso;
+        retornar falso;
+    ShowWindow(hwnd_w32, 5);
+    hdc_w32 = GetDC(hwnd_w32);
+    ancho_w32 = ancho;
+    alto_w32 = alto;
+    orig_ancho_w32 = ancho;
+    orig_alto_w32 = alto;
+    abierta_w32 = verdadero;
+    pantalla_completa_w32 = falso;
+    ultima_tecla_w32 = 0;
+    retornar verdadero;
+
+publico funcion abierta() -> logico:
+    si abierta_w32 && hwnd_w32 != 0:
+        si IsWindow(hwnd_w32) == 0:
+            abierta_w32 = falso;
+    retornar abierta_w32;
+
+publico funcion procesar_eventos() -> ent64:
+    si !abierta():
+        retornar 0;
+    ultima_tecla_w32 = 0;
+    clic_btn_w32 = 0;
+    mientras PeekMessageA(dir(msg_w32), 0, 0, 0, 1) != 0:
+        variable m: ent64 = msg_w32[1] & 0xFFFFFFFF;
+        si m == 18 || m == 16 || m == 2:
+            abierta_w32 = falso;
+        sino_si m == 256:
+            ultima_tecla_w32 = msg_w32[2] & 0xFFFFFFFF;
+        sino_si m == 513:
+            clic_btn_w32 = 1;
+            clic_x_w32 = msg_w32[3] & 0xFFFF;
+            clic_y_w32 = (msg_w32[3] >> 16) & 0xFFFF;
+        TranslateMessage(dir(msg_w32));
+        DispatchMessageA(dir(msg_w32));
+    retornar ultima_tecla_w32;
+
+publico funcion tecla() -> ent64:
+    retornar ultima_tecla_w32;
+
+publico funcion clic() -> ent64:
+    retornar clic_btn_w32;
+
+publico funcion raton_x() -> ent64:
+    retornar clic_x_w32;
+
+publico funcion raton_y() -> ent64:
+    retornar clic_y_w32;
+
+publico funcion ancho() -> ent64:
+    retornar ancho_w32;
+
+publico funcion alto() -> ent64:
+    retornar alto_w32;
+
+publico funcion es_pantalla_completa() -> logico:
+    retornar pantalla_completa_w32;
+
+publico funcion pantalla_completa(activo: logico):
+    si !abierta_w32 || hwnd_w32 == 0:
+        retornar;
+    si activo:
+        variable sw: ent64 = GetSystemMetrics(0);
+        variable sh: ent64 = GetSystemMetrics(1);
+        # GWL_STYLE = -16, WS_POPUP | WS_VISIBLE = 0x90000000
+        SetWindowLongPtrA(hwnd_w32, -16, 0x90000000);
+        SetWindowPos(hwnd_w32, 0, 0, 0, sw, sh, 0x0020);
+        ancho_w32 = sw;
+        alto_w32 = sh;
+    sino:
+        SetWindowLongPtrA(hwnd_w32, -16, 0x10CF0000);
+        SetWindowPos(hwnd_w32, 0, 100, 100, orig_ancho_w32, orig_alto_w32, 0x0020);
+        ancho_w32 = orig_ancho_w32;
+        alto_w32 = orig_alto_w32;
+    pantalla_completa_w32 = activo;
+
+publico funcion alternar_pantalla_completa() -> logico:
+    pantalla_completa(!pantalla_completa_w32);
+    retornar pantalla_completa_w32;
+
+publico funcion limpiar(c: ent64):
+    rectangulo(0, 0, ancho_w32, alto_w32, c);
+
+publico funcion rectangulo(x: ent64, y: ent64, w: ent64, h: ent64, c: ent64):
+    si !abierta_w32 || hdc_w32 == 0:
+        retornar;
+    rect_w32[0] = ent32(x);
+    rect_w32[1] = ent32(y);
+    rect_w32[2] = ent32(x + w);
+    rect_w32[3] = ent32(y + h);
+    variable br: ent64 = CreateSolidBrush(c);
+    FillRect(hdc_w32, dir(rect_w32), br);
+    DeleteObject(br);
+
+publico funcion texto_en(x: ent64, y: ent64, s: texto, c: ent64):
+    si !abierta_w32 || hdc_w32 == 0:
+        retornar;
+    SetBkMode(hdc_w32, 1);
+    SetTextColor(hdc_w32, c);
+    TextOutA(hdc_w32, x, y, s, lon_texto_w32(s));
+
+publico funcion presentar():
+    si !abierta_w32:
+        retornar;
+    GdiFlush();
+
+publico funcion cerrar():
+    si hwnd_w32 != 0:
+        si hdc_w32 != 0:
+            ReleaseDC(hwnd_w32, hdc_w32);
+            hdc_w32 = 0;
+        DestroyWindow(hwnd_w32);
+        hwnd_w32 = 0;
+    abierta_w32 = falso;

@@ -1,0 +1,139 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Huitzilopochtli",
+  "scopeName": "source.huitzilopochtli",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#codice" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#constants" },
+    { "include": "#numbers" },
+    { "include": "#functions" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.block.huitzilopochtli",
+          "begin": "###",
+          "end": "###"
+        },
+        {
+          "name": "comment.block.huitzilopochtli",
+          "begin": "/\\*",
+          "end": "\\*/"
+        },
+        {
+          "name": "comment.line.number-sign.huitzilopochtli",
+          "match": "#.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.huitzilopochtli",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.huitzilopochtli",
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.huitzilopochtli",
+          "begin": "'",
+          "end": "'",
+          "patterns": [
+            {
+              "name": "constant.character.escape.huitzilopochtli",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "codice": {
+      "match": "\\b(c[oó]dice)\\s*<\\s*([a-zA-Z0-9_\\.áéíóúüÁÉÍÓÚÜñÑ]+)\\s*>",
+      "captures": {
+        "1": { "name": "keyword.control.import.huitzilopochtli" },
+        "2": { "name": "entity.name.namespace.huitzilopochtli" }
+      }
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.huitzilopochtli",
+          "match": "\\b(si|sino_si|sino|mientras|para|en|romper|continuar|retornar|al_salir|seg[uú]n|caso|defecto)\\b"
+        },
+        {
+          "name": "keyword.declaration.huitzilopochtli",
+          "match": "\\b(funci[oó]n|variable|constante|global|estructura|fija|empaquetada|uni[oó]n|enumeraci[oó]n|externa|p[uú]blico|exportar|c[oó]dice)\\b"
+        },
+        {
+          "name": "keyword.operator.word.huitzilopochtli",
+          "match": "\\b(dir|tamano|este)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "storage.type.huitzilopochtli",
+          "match": "\\b(ent8|ent16|ent32|ent64|nat8|nat16|nat32|nat64|real32|real64|carac|l[oó]gico|texto|puntero|nada)\\b"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.huitzilopochtli",
+          "match": "\\b(verdadero|falso|nulo)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.huitzilopochtli",
+          "match": "\\b0x[0-9a-fA-F_]+\\b"
+        },
+        {
+          "name": "constant.numeric.binary.huitzilopochtli",
+          "match": "\\b0b[01_]+\\b"
+        },
+        {
+          "name": "constant.numeric.float.huitzilopochtli",
+          "match": "\\b[0-9][0-9_]*\\.[0-9_]+([eE][+-]?[0-9_]+)?\\b"
+        },
+        {
+          "name": "constant.numeric.integer.huitzilopochtli",
+          "match": "\\b[0-9][0-9_]*\\b"
+        }
+      ]
+    },
+    "functions": {
+      "patterns": [
+        {
+          "match": "\\b([a-zA-Z_áéíóúüÁÉÍÓÚÜñÑ][a-zA-Z0-9_áéíóúüÁÉÍÓÚÜñÑ]*)\\s*(?=\\()",
+          "captures": {
+            "1": { "name": "entity.name.function.huitzilopochtli" }
+          }
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.huitzilopochtli",
+          "match": "(->|\\.\\.=|\\.\\.|\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^=|<<=|>>=|==|!=|<=|>=|&&|\\|\\||<<|>>|[+\\-*/%&|^~!<>]=?)"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+# [SEMILLA] Ejemplo 02: Variables, constantes, globales y aritmetica
+codice<tenoch.consola>;
+
+global BASE: ent64 = 100;
+
+funcion principal() -> ent64:
+    constante FACTOR: ent64 = 3;
+    variable suma: ent64 = BASE;
+    variable sin_init: ent64;
+
+    sin_init = 25;
+    suma += sin_init * FACTOR;
+    suma -= 10;
+
+    consola.escribir("Resultado: ");
+    consola.escribir_ent(suma);
+    consola.escribir("\n");
+    retornar 0;

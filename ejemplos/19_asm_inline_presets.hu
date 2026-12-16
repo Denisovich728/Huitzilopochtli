@@ -1,0 +1,26 @@
+# [V1] Ejemplo 19: Ensamblador en linea (asm) y presets integrados
+codice<tenoch.consola>;
+
+funcion leer_ciclos_cpu() -> nat64:
+    variable t: nat64;
+    asm(sale rax = t, altera rdx, banderas):
+        rdtsc
+        shl rdx, 32
+        or  rax, rdx
+    retornar t;
+
+funcion principal() -> ent32:
+    variable origen: nat8[16];
+    variable destino: nat8[16];
+
+    llenar(dir(origen[0]), 0x41, 16);
+    copiar(dir(destino[0]), dir(origen[0]), 16);
+
+    variable t0: nat64 = leer_ciclos_cpu();
+    pausa();
+    variable t1: nat64 = leer_ciclos_cpu();
+
+    consola.escribir("Ciclos transcurridos: ");
+    consola.escribir_ent(ent64(t1 - t0));
+    consola.escribir("\n");
+    retornar 0;

@@ -1,0 +1,119 @@
+<p align="center">
+  <img src="assets/logo.svg" alt="Logo Proyecto Huitzilopochtli" width="220" />
+</p>
+
+# Proyecto Huitzilopochtli
+
+Lenguaje de programación compilado en español para arquitectura **x86-64** (Linux y Windows), con compilador propio autocompilado (**Xochiquetzal**) escrito en el mismo lenguaje.
+
+## Características técnicas
+
+- **Sintaxis en español (UTF-8):** palabras clave e identificadores con `ñ` y acentos (`códice`, `función`, `público`, `lógico`, `año`, `cálculo`).
+- **Tipos nativos:** enteros con y sin signo de 8 a 64 bits (`ent8`–`ent64`, `nat8`–`nat64`), reales IEEE 754 (`real32`, `real64`), `carac`, `logico`, `texto`, arreglos fijos y punteros.
+- **Tipos compuestos y control:** `estructura` (`fija`, `empaquetada`, bitfields, arreglos internos), `union`, `enumeracion`, métodos ligados a tipos, punteros a función, `segun`/`caso`/`defecto`, `para` con rangos y `al_salir`.
+- **Módulos y FFI:** importación de módulos locales (`codice<mi_modulo>;`) con visibilidad `publico`/privada y enlace directo a bibliotecas del sistema mediante `externa funcion` (hasta 12 parámetros en SysV AMD64 y Win64).
+- **Optimizador y La Purga:** representación intermedia (IR) por función (`--ver-ir`), optimización multipasada, división mágica de 64 bits, comentarios `; L<linea>:` en el ensamblador y eliminación de código muerto entre módulos (**La Purga**).
+- **Gráficos y red nativos:**
+  - `uxmal.wayland`: protocolo binario Wayland directo sobre socket UNIX con triple búfer `wl_shm` en RAM, `xdg-shell`, `wl_seat` y pantalla completa (enlazado únicamente a `libc`).
+  - `uxmal.ventana` / `uxmal.ventana_win`: X11 con doble búfer en Linux y Win32/GDI32 en Windows.
+  - `chichen.red` / `chichen.red_win`: sockets TCP POSIX/Winsock2, resolución DNS IPv4 (`getaddrinfo`) y reloj monotónico (`ahora_ms`).
+- **Doble objetivo nativo:** generación de ensamblador NASM para `linux-x64` (ELF64) y `windows-x64` (PE64/Win64).
+
+## Requisitos
+
+- **Linux (`linux-x64`):** `bash`, `nasm`, `ld`. Para `uxmal.wayland` y `chichen.red` solo se requiere `libc`; para `uxmal.ventana` se requiere `libX11`.
+- **Windows (`windows-x64`, compilación cruzada desde Linux):** `nasm`, `lld-link`, bibliotecas de importación de Wine (`libkernel32.a`, `libuser32.a`, `libgdi32.a`, `libws2_32.a`) y `wine`.
+
+## Inicio rápido
+
+Crea `hola.hu`:
+
+```hu
+códice<tenoch.consola>;
+
+función principal() -> ent64:
+    consola.escribir("Hola desde Huitzilopochtli\n");
+    retornar 0;
+```
+
+Compila y ejecuta:
+
+```bash
+./xochi ejecutemos hola.hu
+```
+
+## Instalación rápida y gestor de paquetes (`paynal`)
+
+Instalación directa desde GitHub (rama `main`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Denisovich728/Huizilopochtli/main/extras/sistema/instalar_huitzilopochtli.sh | bash
+```
+
+Para instalar o actualizar códices individuales al estilo `pip`:
+
+```bash
+./paynal listar
+./paynal instalar uxmal
+./paynal instalar chichen
+./paynal instalar chacmultun
+./paynal actualizar
+```
+
+## Comandos principales de `./xochi`
+
+| Comando | Descripción |
+| --- | --- |
+| `./xochi compilemos archivo.hu [-o salida] [--destino=linux-x64\|windows-x64]` | Compila a binario nativo |
+| `./xochi ejecutemos archivo.hu [--destino=...]` | Compila y ejecuta |
+| `./xochi chequemos archivo.hu` | Verifica sintaxis y tipos |
+| `./xochi ensamblemos archivo.hu -o salida.asm [--destino=...]` | Genera ensamblador NASM |
+| `./xochi observemos archivo.hu [--ir] [--destino=...]` | Imprime ASM o IR |
+| `./xochi mostremos archivo.hu` | Lista códices, funciones y símbolos tras La Purga |
+| `./xochi auditemos archivo.hu [--destino=...]` | Reporta peso del binario, secciones y símbolos |
+| `./xochi gemelos archivo.hu [-o prefijo]` | Compila para Linux y Windows |
+| `./xochi probemos [archivo.hu]` | Ejecuta la batería completa o compara Linux vs Windows |
+
+## Códices
+
+| Códice | Estado | Descripción |
+| --- | --- | --- |
+| `tenoch` | En uso | `consola`, `sistema`, `archivo`, `mate`, `memoria` |
+| `uxmal` | En uso | `uxmal.wayland` (Wayland `wl_shm`), `uxmal.ventana` (X11), `uxmal.ventana_win` (Win32) |
+| `chichen` | En uso | `chichen.red` (POSIX/DNS/reloj), `chichen.red_win` (Winsock2) |
+| `chacmultun` | En uso | `chacmultun.hilos` (`pthread` en Linux), `chacmultun.hilos_win` (`CreateThread`/`CRITICAL_SECTION` en Windows) |
+| `tepexi`, `texcoco` | Pendientes | Criptografía y estructuras de datos |
+
+## Ejemplos destacados
+
+- [ejemplos/30_guia_completa.hu](ejemplos/30_guia_completa.hu): síntesis del lenguaje.
+- [ejemplos/31_modulos_ffi_params.hu](ejemplos/31_modulos_ffi_params.hu): módulos propios, FFI y 10–12 parámetros.
+- [ejemplos/33_red_chichen.hu](ejemplos/33_red_chichen.hu) y [ejemplos/34_ping_https.hu](ejemplos/34_ping_https.hu): TCP loopback y ping HTTPS con DNS.
+- [ejemplos/35_snake_gui.hu](ejemplos/35_snake_gui.hu), [ejemplos/36_tetris_gui.hu](ejemplos/36_tetris_gui.hu) y [ejemplos/37_space_invaders_gui.hu](ejemplos/37_space_invaders_gui.hu): juegos GUI nativos.
+- [ejemplos/38_raycaster_3d.hu](ejemplos/38_raycaster_3d.hu): raycaster 3D DDA con pantalla completa (`F11`/`F`).
+- [ejemplos/40_particulas_wayland.hu](ejemplos/40_particulas_wayland.hu): estrés de 20,000 partículas en Wayland nativo (`~30 KB` de binario, solo `libc`).
+
+## Integración en escritorio y editores (`.hu`)
+
+- **Icono del sistema en Linux (`.hu`):** ejecuta `./extras/sistema/instalar_escritorio.sh` para asociar `*.hu` al tipo MIME `text/x-huitzilopochtli` con [assets/logo.svg](assets/logo.svg).
+- **Resaltado de sintaxis (VS Code / VSCodium):** extensión lista en [extras/vscode-huitzilopochtli/](extras/vscode-huitzilopochtli/) con icono de archivo `.hu` y gramática TextMate completa.
+
+## Pruebas y versionado
+
+```bash
+./xochi probemos
+./xochiquetzal/guardar_version.sh v0.14 "Descripción de la versión"
+```
+
+## Documentación y licencia
+
+- [docus/instalacion.md](docus/instalacion.md): guía de instalación para Linux y Windows y uso de `paynal`.
+- [docus/compilador.md](docus/compilador.md): arquitectura modular de Xochiquetzal y comandos de `./xochi`.
+- [docus/tenoch.md](docus/tenoch.md): referencia de `tenoch` (`consola`, `sistema`, `archivo`, `memoria`, `mate`).
+- [docus/uxmal.md](docus/uxmal.md): referencia de `uxmal` (`wayland`, `ventana` X11, `ventana_win` Win32).
+- [docus/chichen.md](docus/chichen.md): referencia de `chichen` (`red` POSIX/DNS/reloj, `red_win` Winsock2).
+- [docus/chacmultun.md](docus/chacmultun.md): referencia de `chacmultun` (`hilos`, `hilos_win`).
+- [docus/itzamna.md](docus/itzamna.md): guía práctica y hoja de ruta.
+- [docus/especificacion_v1.md](docus/especificacion_v1.md): especificación del lenguaje v1.
+- [CHANGELOG.md](CHANGELOG.md): historial de versiones.
+- **Licencia:** Apache License 2.0 ([LICENSE](LICENSE)) con atribución obligatoria en [NOTICE](NOTICE) — Copyright 2026 Felipe Denis.

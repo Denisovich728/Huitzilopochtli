@@ -1,0 +1,7 @@
+# Modulo estandar tenoch.texto (interfaz publica v1)
+
+publico externa funcion cuentaletra(s: texto) -> ent64;
+publico externa funcion comparaletra(a: texto, b: texto) -> logico;
+publico externa funcion buscaletra(s: texto, c: carac) -> ent64;
+publico externa funcion conviertealetra(n: ent64, buf: puntero nat8) -> texto;
+publico externa funcion convierteaent(s: texto) -> ent64;

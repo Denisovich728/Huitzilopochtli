@@ -1,0 +1,58 @@
+# Códice chacmultun.hilos — Multihilos y candados nativos para Linux (pthread / libc)
+
+externa funcion pthread_create(tid: puntero ent64, attr: ent64, fn: funcion(puntero nat8) -> ent64, arg: puntero nat8) -> ent64;
+externa funcion pthread_join(tid: ent64, ret: puntero ent64) -> ent64;
+externa funcion pthread_mutex_init(m: puntero nat8, attr: ent64) -> ent64;
+externa funcion pthread_mutex_lock(m: puntero nat8) -> ent64;
+externa funcion pthread_mutex_unlock(m: puntero nat8) -> ent64;
+externa funcion pthread_mutex_destroy(m: puntero nat8) -> ent64;
+externa funcion sysconf(nombre: ent64) -> ent64;
+externa funcion calloc(n: ent64, tam: ent64) -> puntero nat8;
+externa funcion free(ptr: puntero nat8);
+
+funcion c_int(v: ent64) -> ent64:
+    variable r: ent32 = ent32(v);
+    retornar r;
+
+publico funcion lanzar(fn: funcion(puntero nat8) -> ent64, arg: puntero nat8) -> ent64:
+    variable tid: ent64 = 0;
+    si c_int(pthread_create(dir(tid), 0, fn, arg)) != 0:
+        retornar 0;
+    retornar tid;
+
+publico funcion esperar(hilo: ent64) -> ent64:
+    si hilo == 0:
+        retornar -1;
+    variable res: ent64 = 0;
+    si c_int(pthread_join(hilo, dir(res))) != 0:
+        retornar -1;
+    retornar res;
+
+publico funcion nucleos() -> ent64:
+    # _SC_NPROCESSORS_ONLN = 84 en Linux glibc
+    variable n: ent64 = sysconf(84);
+    si n < 1:
+        retornar 1;
+    retornar n;
+
+publico funcion crear_candado() -> puntero nat8:
+    variable m: puntero nat8 = calloc(1, 64);
+    si m == nulo:
+        retornar nulo;
+    si c_int(pthread_mutex_init(m, 0)) != 0:
+        free(m);
+        retornar nulo;
+    retornar m;
+
+publico funcion bloquear(candado: puntero nat8):
+    si candado != nulo:
+        pthread_mutex_lock(candado);
+
+publico funcion desbloquear(candado: puntero nat8):
+    si candado != nulo:
+        pthread_mutex_unlock(candado);
+
+publico funcion destruir_candado(candado: puntero nat8):
+    si candado != nulo:
+        pthread_mutex_destroy(candado);
+        free(candado);

@@ -1,0 +1,38 @@
+# Ejemplo 23: operadores de bits, asignaciones compuestas y literales 0x / 0b
+codice<tenoch.consola>;
+
+global BANDERAS: ent64 = 0;
+
+funcion mostrar(valor: ent64):
+    consola.escribir_ent(valor);
+    consola.escribir(" ");
+
+funcion principal() -> ent64:
+    variable x: ent64 = 0b1010_0101;
+    mostrar(x & 0x0F);          # 5
+    mostrar(x | 0x100);         # 421
+    mostrar(x ^ 0xFF);          # 90
+    mostrar(~x & 0xFF);         # 90
+    mostrar(x << 2);            # 660
+    mostrar(x >> 4);            # 10
+    mostrar(0 - 16 >> 2);       # -4
+
+    x &= 0xF0;
+    mostrar(x);                 # 160
+    x |= 3;
+    mostrar(x);                 # 163
+    x ^= 0xFF;
+    mostrar(x);                 # 92
+    x <<= 3;
+    mostrar(x);                 # 736
+    x >>= 5;
+    mostrar(x);                 # 23
+
+    BANDERAS |= 1 << 4;
+    BANDERAS ^= 1;
+    mostrar(BANDERAS);          # 17
+
+    si x & 1 == 1 && BANDERAS > 0:
+        consola.escribir("impar");
+    consola.escribir("\n");
+    retornar 0;

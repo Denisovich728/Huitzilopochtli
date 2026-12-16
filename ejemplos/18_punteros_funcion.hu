@@ -1,0 +1,25 @@
+# [V1] Ejemplo 18: Punteros a funcion y tabla de despacho
+codice<tenoch.consola>;
+
+funcion doble(x: ent64) -> ent64:
+    retornar x * 2;
+
+funcion cuadrado(x: ent64) -> ent64:
+    retornar x * x;
+
+funcion aplicar(f: funcion(ent64) -> ent64, valor: ent64) -> ent64:
+    retornar f(valor);
+
+funcion principal() -> ent32:
+    variable op: funcion(ent64) -> ent64 = doble;
+    variable r1: ent64 = aplicar(op, 6);
+
+    op = cuadrado;
+    variable r2: ent64 = aplicar(op, 6);
+
+    consola.escribir("r1 = ");
+    consola.escribir_ent(r1);
+    consola.escribir(", r2 = ");
+    consola.escribir_ent(r2);
+    consola.escribir("\n");
+    retornar 0;

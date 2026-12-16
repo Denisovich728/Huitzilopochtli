@@ -1,0 +1,16 @@
+version: v0.7
+fecha: 2026-12-15T00:22:02-06:00
+nota: Estructuras (reordenada, fija, empaquetada) y métodos ligados a tipos
+tamanos:
+ 172430 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.7/xochiquetzal.hu
+ 649283 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.7/xochiquetzal_linux.asm
+ 709416 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.7/xochiquetzal_windows.asm
+ 127816 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.7/xochiquetzal_linux
+ 138240 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.7/xochiquetzal_windows.exe
+1797185 total
+sha256:
+0f734bcb586bfe28056d6003f411829c47ccd04ad48f9b485fa8d79cf20b5f1b  xochiquetzal.hu
+734d18b9e097b26f3c47b0fc912cac5b1844bf2fb9799f568a47fed4d3c4f2e6  xochiquetzal_linux.asm
+b61caae49257f9e2753f837db55640fae803e3355a2b9361ac80b1b00c960545  xochiquetzal_windows.asm
+6c990a6b3d6b55dc867fde415ea91a43ef062c8c6227861f451fffe19ae0fd11  xochiquetzal_linux
+bd1f665177048bd2aa6fd559eea81c7d8edbbc6687d15b27878c575519baa10f  xochiquetzal_windows.exe

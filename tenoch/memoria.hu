@@ -1,0 +1,9 @@
+# Modulo estandar tenoch.memoria (interfaz publica v1)
+
+publico externa funcion creaarena(tam: ent64) -> puntero nat8;
+publico externa funcion damebytes(arena_ptr: puntero nat8, n: ent64) -> puntero nat8;
+publico externa funcion terminaarena(arena_ptr: puntero nat8);
+publico externa funcion damebloque(n: ent64) -> puntero nat8;
+publico externa funcion adiosbloque(ptr: puntero nat8);
+publico externa funcion copialoya(dst: puntero nat8, src: puntero nat8, n: ent64);
+publico externa funcion llenaloya(dst: puntero nat8, val: nat8, n: ent64);

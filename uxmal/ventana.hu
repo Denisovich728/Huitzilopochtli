@@ -1,0 +1,205 @@
+# Códice uxmal.ventana — Interfaz gráfica nativa para Linux (X11 / libX11)
+
+externa funcion XOpenDisplay(nombre: texto) -> puntero nat8;
+externa funcion XDefaultScreen(dpy: puntero nat8) -> ent64;
+externa funcion XRootWindow(dpy: puntero nat8, scr: ent64) -> ent64;
+externa funcion XCreateSimpleWindow(dpy: puntero nat8, padre: ent64, x: ent64, y: ent64, w: ent64, h: ent64, bw: ent64, borde: ent64, fondo: ent64) -> ent64;
+externa funcion XStoreName(dpy: puntero nat8, win: ent64, titulo: texto) -> ent64;
+externa funcion XSelectInput(dpy: puntero nat8, win: ent64, mask: ent64) -> ent64;
+externa funcion XMapWindow(dpy: puntero nat8, win: ent64) -> ent64;
+externa funcion XCreateGC(dpy: puntero nat8, win: ent64, mask: ent64, vals: puntero nat8) -> puntero nat8;
+externa funcion XSetForeground(dpy: puntero nat8, gc: puntero nat8, col: ent64) -> ent64;
+externa funcion XFillRectangle(dpy: puntero nat8, win: ent64, gc: puntero nat8, x: ent64, y: ent64, w: ent64, h: ent64) -> ent64;
+externa funcion XDrawString(dpy: puntero nat8, win: ent64, gc: puntero nat8, x: ent64, y: ent64, s: texto, lon: ent64) -> ent64;
+externa funcion XFlush(dpy: puntero nat8) -> ent64;
+externa funcion XPending(dpy: puntero nat8) -> ent64;
+externa funcion XNextEvent(dpy: puntero nat8, ev: puntero ent64) -> ent64;
+externa funcion XLookupKeysym(ev: puntero ent64, idx: ent64) -> ent64;
+externa funcion XInternAtom(dpy: puntero nat8, nombre: texto, solo_si: ent64) -> ent64;
+externa funcion XSetWMProtocols(dpy: puntero nat8, win: ent64, protos: puntero ent64, cnt: ent64) -> ent64;
+externa funcion XFreeGC(dpy: puntero nat8, gc: puntero nat8) -> ent64;
+externa funcion XDestroyWindow(dpy: puntero nat8, win: ent64) -> ent64;
+externa funcion XCloseDisplay(dpy: puntero nat8) -> ent64;
+externa funcion XDefaultDepth(dpy: puntero nat8, scr: ent64) -> ent64;
+externa funcion XCreatePixmap(dpy: puntero nat8, d: ent64, w: ent64, h: ent64, depth: ent64) -> ent64;
+externa funcion XCopyArea(dpy: puntero nat8, src: ent64, dst: ent64, gc: puntero nat8, sx: ent64, sy: ent64, w: ent64, h: ent64, dx: ent64, dy: ent64) -> ent64;
+externa funcion XFreePixmap(dpy: puntero nat8, pix: ent64) -> ent64;
+externa funcion XSendEvent(dpy: puntero nat8, win: ent64, prop: ent64, mask: ent64, ev: puntero ent64) -> ent64;
+
+global dpy_x11: puntero nat8 = nulo;
+global gc_x11: puntero nat8 = nulo;
+global win_x11: ent64 = 0;
+global buf_x11: ent64 = 0;
+global root_x11: ent64 = 0;
+global depth_x11: ent64 = 0;
+global wm_del_x11: ent64 = 0;
+global wm_state_x11: ent64 = 0;
+global wm_fs_x11: ent64 = 0;
+global ancho_x11: ent64 = 0;
+global alto_x11: ent64 = 0;
+global abierta_x11: logico = falso;
+global pantalla_completa_x11: logico = falso;
+global ultima_tecla_x11: ent64 = 0;
+global clic_btn_x11: ent64 = 0;
+global clic_x_x11: ent64 = 0;
+global clic_y_x11: ent64 = 0;
+global ev_x11: ent64[24];
+global cm_x11: ent64[24];
+
+funcion lon_texto_x11(s: texto) -> ent64:
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        i += 1;
+    retornar i;
+
+publico funcion color(r: ent64, g: ent64, b: ent64) -> ent64:
+    retornar ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
+
+publico funcion abrir(titulo: texto, ancho: ent64, alto: ent64) -> logico:
+    dpy_x11 = XOpenDisplay(nulo);
+    si dpy_x11 == nulo:
+        abierta_x11 = falso;
+        retornar falso;
+    variable scr: ent64 = XDefaultScreen(dpy_x11);
+    root_x11 = XRootWindow(dpy_x11, scr);
+    win_x11 = XCreateSimpleWindow(dpy_x11, root_x11, 0, 0, ancho, alto, 1, 0, 0x181825);
+    XStoreName(dpy_x11, win_x11, titulo);
+    # KeyPressMask (1) | ButtonPressMask (4) | ExposureMask (32768) | StructureNotifyMask (131072)
+    XSelectInput(dpy_x11, win_x11, 1 | 4 | 32768 | 131072);
+    wm_del_x11 = XInternAtom(dpy_x11, "WM_DELETE_WINDOW", 0);
+    wm_state_x11 = XInternAtom(dpy_x11, "_NET_WM_STATE", 0);
+    wm_fs_x11 = XInternAtom(dpy_x11, "_NET_WM_STATE_FULLSCREEN", 0);
+    XSetWMProtocols(dpy_x11, win_x11, dir(wm_del_x11), 1);
+    gc_x11 = XCreateGC(dpy_x11, win_x11, 0, nulo);
+    depth_x11 = XDefaultDepth(dpy_x11, scr);
+    buf_x11 = XCreatePixmap(dpy_x11, win_x11, ancho, alto, depth_x11);
+    XMapWindow(dpy_x11, win_x11);
+    XFlush(dpy_x11);
+    ancho_x11 = ancho;
+    alto_x11 = alto;
+    abierta_x11 = verdadero;
+    pantalla_completa_x11 = falso;
+    ultima_tecla_x11 = 0;
+    retornar verdadero;
+
+publico funcion abierta() -> logico:
+    retornar abierta_x11;
+
+publico funcion procesar_eventos() -> ent64:
+    si !abierta_x11 || dpy_x11 == nulo:
+        retornar 0;
+    ultima_tecla_x11 = 0;
+    clic_btn_x11 = 0;
+    mientras XPending(dpy_x11) > 0:
+        XNextEvent(dpy_x11, dir(ev_x11));
+        variable tipo: ent64 = ev_x11[0] & 0xFFFFFFFF;
+        si tipo == 33:
+            si ev_x11[7] == wm_del_x11:
+                abierta_x11 = falso;
+        sino_si tipo == 17:
+            abierta_x11 = falso;
+        sino_si tipo == 22:
+            variable nw: ent64 = ev_x11[7] & 0xFFFFFFFF;
+            variable nh: ent64 = (ev_x11[7] >> 32) & 0xFFFFFFFF;
+            si nw > 0 && nh > 0 && (nw != ancho_x11 || nh != alto_x11):
+                si buf_x11 != 0:
+                    XFreePixmap(dpy_x11, buf_x11);
+                buf_x11 = XCreatePixmap(dpy_x11, win_x11, nw, nh, depth_x11);
+                ancho_x11 = nw;
+                alto_x11 = nh;
+        sino_si tipo == 4:
+            clic_x_x11 = ev_x11[8] & 0xFFFFFFFF;
+            clic_y_x11 = (ev_x11[8] >> 32) & 0xFFFFFFFF;
+            clic_btn_x11 = (ev_x11[10] >> 32) & 0xFFFFFFFF;
+        sino_si tipo == 2:
+            variable sym: ent64 = XLookupKeysym(dir(ev_x11), 0);
+            si sym == 65307:
+                ultima_tecla_x11 = 27;
+            sino:
+                ultima_tecla_x11 = sym;
+    retornar ultima_tecla_x11;
+
+publico funcion tecla() -> ent64:
+    retornar ultima_tecla_x11;
+
+publico funcion clic() -> ent64:
+    retornar clic_btn_x11;
+
+publico funcion raton_x() -> ent64:
+    retornar clic_x_x11;
+
+publico funcion raton_y() -> ent64:
+    retornar clic_y_x11;
+
+publico funcion ancho() -> ent64:
+    retornar ancho_x11;
+
+publico funcion alto() -> ent64:
+    retornar alto_x11;
+
+publico funcion es_pantalla_completa() -> logico:
+    retornar pantalla_completa_x11;
+
+publico funcion pantalla_completa(activo: logico):
+    si !abierta_x11 || dpy_x11 == nulo || win_x11 == 0:
+        retornar;
+    para i en 0..24:
+        cm_x11[i] = 0;
+    cm_x11[0] = 33;
+    cm_x11[4] = win_x11;
+    cm_x11[5] = wm_state_x11;
+    cm_x11[6] = 32;
+    si activo:
+        cm_x11[7] = 1;
+    sino:
+        cm_x11[7] = 0;
+    cm_x11[8] = wm_fs_x11;
+    cm_x11[9] = 0;
+    cm_x11[10] = 1;
+    # SubstructureRedirectMask (1048576) | SubstructureNotifyMask (524288) = 1572864
+    XSendEvent(dpy_x11, root_x11, 0, 1572864, dir(cm_x11));
+    XFlush(dpy_x11);
+    pantalla_completa_x11 = activo;
+
+publico funcion alternar_pantalla_completa() -> logico:
+    pantalla_completa(!pantalla_completa_x11);
+    retornar pantalla_completa_x11;
+
+publico funcion limpiar(c: ent64):
+    si !abierta_x11:
+        retornar;
+    XSetForeground(dpy_x11, gc_x11, c);
+    XFillRectangle(dpy_x11, buf_x11, gc_x11, 0, 0, ancho_x11, alto_x11);
+
+publico funcion rectangulo(x: ent64, y: ent64, w: ent64, h: ent64, c: ent64):
+    si !abierta_x11:
+        retornar;
+    XSetForeground(dpy_x11, gc_x11, c);
+    XFillRectangle(dpy_x11, buf_x11, gc_x11, x, y, w, h);
+
+publico funcion texto_en(x: ent64, y: ent64, s: texto, c: ent64):
+    si !abierta_x11:
+        retornar;
+    XSetForeground(dpy_x11, gc_x11, c);
+    XDrawString(dpy_x11, buf_x11, gc_x11, x, y, s, lon_texto_x11(s));
+
+publico funcion presentar():
+    si !abierta_x11:
+        retornar;
+    XCopyArea(dpy_x11, buf_x11, win_x11, gc_x11, 0, 0, ancho_x11, alto_x11, 0, 0);
+    XFlush(dpy_x11);
+
+publico funcion cerrar():
+    si dpy_x11 != nulo:
+        si buf_x11 != 0:
+            XFreePixmap(dpy_x11, buf_x11);
+            buf_x11 = 0;
+        si gc_x11 != nulo:
+            XFreeGC(dpy_x11, gc_x11);
+            gc_x11 = nulo;
+        si win_x11 != 0:
+            XDestroyWindow(dpy_x11, win_x11);
+            win_x11 = 0;
+        XCloseDisplay(dpy_x11);
+        dpy_x11 = nulo;
+    abierta_x11 = falso;

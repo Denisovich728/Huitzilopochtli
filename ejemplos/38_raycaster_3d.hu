@@ -1,0 +1,356 @@
+# Ejemplo 38: Raycaster 3D en tiempo real (algoritmo DDA estilo Wolfenstein)
+# Usa uxmal.ventana (doble búfer X11) y chichen.red (reloj monotónico para FPS).
+# Ejecuta con: ./xochi ejecutemos ejemplos/38_raycaster_3d.hu
+
+códice<tenoch.consola>;
+códice<tenoch.sistema>;
+códice<uxmal.ventana>;
+códice<chichen.red>;
+
+constante VENT_W: ent64 = 640;
+constante VENT_H: ent64 = 440;
+constante BARRA_H: ent64 = 40;
+constante VISTA_H: ent64 = 400;
+constante MAPA_N: ent64 = 16;
+constante RAYOS: ent64 = 320;
+constante COL_W: ent64 = 2;
+
+global COS_G: real64 = 0.995004;
+global SIN_G: real64 = 0.099833;
+
+# Mapa 16x16: 0=libre, 1=piedra, 2=jade, 3=oro, 4=obsidiana/carmesí
+global mapa: ent64[256];
+
+global pos_x: real64 = 2.5;
+global pos_y: real64 = 2.5;
+global dir_x: real64 = 1.0;
+global dir_y: real64 = 0.0;
+global plano_x: real64 = 0.0;
+global plano_y: real64 = 0.66;
+
+global mostrar_mapa: lógico = verdadero;
+global fps_actual: ent64 = 60;
+
+función abs_r(v: real64) -> real64:
+    si v < 0.0:
+        retornar -v;
+    retornar v;
+
+función floor_ent(v: real64) -> ent64:
+    variable i: ent64 = ent64(v);
+    si real64(i) > v:
+        i -= 1;
+    retornar i;
+
+función poner_fila(fila: ent64, s: texto):
+    para c en 0..16:
+        variable ch: carac = s[c];
+        variable v: ent64 = 0;
+        si ch == '1':
+            v = 1;
+        sino_si ch == '2':
+            v = 2;
+        sino_si ch == '3':
+            v = 3;
+        sino_si ch == '4':
+            v = 4;
+        mapa[fila * 16 + c] = v;
+
+función iniciar_mapa():
+    poner_fila(0,  "1111111111111111");
+    poner_fila(1,  "1000001000000001");
+    poner_fila(2,  "1002001003300201");
+    poner_fila(3,  "1002000003000201");
+    poner_fila(4,  "1000001000000001");
+    poner_fila(5,  "1101111004440111");
+    poner_fila(6,  "1000000004040001");
+    poner_fila(7,  "1003002000000301");
+    poner_fila(8,  "1003002004040301");
+    poner_fila(9,  "1000000004440001");
+    poner_fila(10, "1110111000001101");
+    poner_fila(11, "1000000020200001");
+    poner_fila(12, "1022030000003301");
+    poner_fila(13, "1020030020200301");
+    poner_fila(14, "1000000000000001");
+    poner_fila(15, "1111111111111111");
+
+función celda_mapa(x: ent64, y: ent64) -> ent64:
+    si x < 0 || x >= MAPA_N || y < 0 || y >= MAPA_N:
+        retornar 1;
+    retornar mapa[y * MAPA_N + x];
+
+función rotar(sentido: real64):
+    variable c: real64 = COS_G;
+    variable s: real64 = SIN_G * sentido;
+    variable ndx: real64 = dir_x * c - dir_y * s;
+    variable ndy: real64 = dir_x * s + dir_y * c;
+    dir_x = ndx;
+    dir_y = ndy;
+    variable npx: real64 = plano_x * c - plano_y * s;
+    variable npy: real64 = plano_x * s + plano_y * c;
+    plano_x = npx;
+    plano_y = npy;
+
+función mover(mx: real64, my: real64):
+    variable margen: real64 = 0.22;
+    variable nx: real64 = pos_x + mx;
+    variable sig_x: real64 = margen;
+    si mx < 0.0:
+        sig_x = -margen;
+    si celda_mapa(floor_ent(nx + sig_x), floor_ent(pos_y)) == 0:
+        pos_x = nx;
+
+    variable ny: real64 = pos_y + my;
+    variable sig_y: real64 = margen;
+    si my < 0.0:
+        sig_y = -margen;
+    si celda_mapa(floor_ent(pos_x), floor_ent(ny + sig_y)) == 0:
+        pos_y = ny;
+
+función escribir_txt(buf: puntero carac, pos: ent64, s: texto) -> ent64:
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        buf[pos] = s[i];
+        pos += 1;
+        i += 1;
+    retornar pos;
+
+función escribir_num(buf: puntero carac, pos: ent64, n: ent64) -> ent64:
+    si n == 0:
+        buf[pos] = '0';
+        retornar pos + 1;
+    variable tmp: carac[24];
+    variable k: ent64 = 0;
+    variable v: ent64 = n;
+    mientras v > 0:
+        tmp[k] = carac(48 + (v % 10));
+        k += 1;
+        v /= 10;
+    mientras k > 0:
+        k -= 1;
+        buf[pos] = tmp[k];
+        pos += 1;
+    retornar pos;
+
+función armar_hud(buf: puntero carac):
+    variable p: ent64 = 0;
+    p = escribir_txt(buf, p, "RAYCASTER 3D  |  FPS: ");
+    p = escribir_num(buf, p, fps_actual);
+    p = escribir_txt(buf, p, "  Pos: ");
+    p = escribir_num(buf, p, floor_ent(pos_x));
+    p = escribir_txt(buf, p, ",");
+    p = escribir_num(buf, p, floor_ent(pos_y));
+    p = escribir_txt(buf, p, "  | WASD Q/E M:Mapa F11/F:Full ESC");
+    buf[p] = '\0';
+
+función color_sombreado(mat: ent64, brillo: real64) -> ent64:
+    variable r: ent64 = 180;
+    variable g: ent64 = 188;
+    variable b: ent64 = 210;
+    si mat == 2:
+        # Jade
+        r = 100;
+        g = 225;
+        b = 155;
+    sino_si mat == 3:
+        # Oro
+        r = 245;
+        g = 210;
+        b = 120;
+    sino_si mat == 4:
+        # Carmesí
+        r = 235;
+        g = 110;
+        b = 145;
+
+    variable ri: ent64 = ent64(real64(r) * brillo);
+    variable gi: ent64 = ent64(real64(g) * brillo);
+    variable bi: ent64 = ent64(real64(b) * brillo);
+    si ri > 255:
+        ri = 255;
+    si gi > 255:
+        gi = 255;
+    si bi > 255:
+        bi = 255;
+    retornar ventana.color(ri, gi, bi);
+
+función dibujar():
+    variable vw: ent64 = ventana.ancho();
+    variable vh: ent64 = ventana.alto();
+    si vw < 320:
+        vw = 320;
+    si vh < 240:
+        vh = 240;
+    variable vista_h: ent64 = vh - BARRA_H;
+    variable mitad_h: ent64 = vista_h / 2;
+    variable col_w: ent64 = 2;
+    si vw > 960:
+        col_w = 3;
+    variable rayos: ent64 = (vw + col_w - 1) / col_w;
+
+    variable barra: ent64 = ventana.color(30, 32, 48);
+    variable blanco: ent64 = ventana.color(205, 214, 244);
+
+    # Degradado de techo (10 franjas) y suelo (10 franjas)
+    variable franja_h: ent64 = (mitad_h / 10) + 1;
+    para i en 0..10:
+        variable c_techo: ent64 = ventana.color(28 - i * 2, 30 - i * 2, 50 - i * 3);
+        ventana.rectangulo(0, BARRA_H + i * franja_h, vw, franja_h, c_techo);
+        variable c_suelo: ent64 = ventana.color(18 + i * 3, 20 + i * 3, 28 + i * 4);
+        ventana.rectangulo(0, BARRA_H + mitad_h + i * franja_h, vw, franja_h, c_suelo);
+
+    # Trazado DDA dinámico según el ancho actual de la ventana
+    para rx en 0..rayos:
+        variable cam_x: real64 = 2.0 * real64(rx) / real64(rayos) - 1.0;
+        variable ray_dx: real64 = dir_x + plano_x * cam_x;
+        variable ray_dy: real64 = dir_y + plano_y * cam_x;
+
+        variable mx: ent64 = floor_ent(pos_x);
+        variable my: ent64 = floor_ent(pos_y);
+
+        variable delta_dx: real64 = 1000000000.0;
+        si ray_dx != 0.0:
+            delta_dx = abs_r(1.0 / ray_dx);
+        variable delta_dy: real64 = 1000000000.0;
+        si ray_dy != 0.0:
+            delta_dy = abs_r(1.0 / ray_dy);
+
+        variable paso_x: ent64 = 1;
+        variable dist_x: real64 = (real64(mx) + 1.0 - pos_x) * delta_dx;
+        si ray_dx < 0.0:
+            paso_x = -1;
+            dist_x = (pos_x - real64(mx)) * delta_dx;
+
+        variable paso_y: ent64 = 1;
+        variable dist_y: real64 = (real64(my) + 1.0 - pos_y) * delta_dy;
+        si ray_dy < 0.0:
+            paso_y = -1;
+            dist_y = (pos_y - real64(my)) * delta_dy;
+
+        variable golpe: ent64 = 0;
+        variable lado: ent64 = 0;
+        variable pasos: ent64 = 0;
+
+        mientras golpe == 0 && pasos < 32:
+            si dist_x < dist_y:
+                dist_x += delta_dx;
+                mx += paso_x;
+                lado = 0;
+            sino:
+                dist_y += delta_dy;
+                my += paso_y;
+                lado = 1;
+            golpe = celda_mapa(mx, my);
+            pasos += 1;
+
+        si golpe > 0:
+            variable perp: real64 = dist_y - delta_dy;
+            si lado == 0:
+                perp = dist_x - delta_dx;
+            si perp < 0.08:
+                perp = 0.08;
+
+            variable alto_lin: ent64 = ent64(real64(vista_h) / perp);
+            variable y0: ent64 = (vista_h - alto_lin) / 2;
+            variable y1: ent64 = y0 + alto_lin;
+            si y0 < 0:
+                y0 = 0;
+            si y1 > vista_h:
+                y1 = vista_h;
+
+            # Coordenada fraccional de impacto para juntas verticales
+            variable wx: real64 = pos_x + perp * ray_dx;
+            si lado == 0:
+                wx = pos_y + perp * ray_dy;
+            wx -= real64(floor_ent(wx));
+            variable tex_x: ent64 = ent64(wx * 16.0);
+
+            variable brillo: real64 = 1.0 / (1.0 + perp * 0.16);
+            si lado == 1:
+                brillo *= 0.72;
+            si tex_x == 0 || tex_x == 15:
+                brillo *= 0.70;
+
+            variable col_muro: ent64 = color_sombreado(golpe, brillo);
+            ventana.rectangulo(rx * col_w, BARRA_H + y0, col_w, y1 - y0, col_muro);
+
+    # Minimapa 2D en esquina superior derecha
+    si mostrar_mapa:
+        variable mm_x: ent64 = vw - 108;
+        variable mm_y: ent64 = BARRA_H + 10;
+        ventana.rectangulo(mm_x - 2, mm_y - 2, 100, 100, barra);
+        para my en 0..16:
+            para mx en 0..16:
+                variable c_m: ent64 = mapa[my * 16 + mx];
+                si c_m > 0:
+                    ventana.rectangulo(mm_x + mx * 6, mm_y + my * 6, 6, 6, color_sombreado(c_m, 0.85));
+                sino:
+                    ventana.rectangulo(mm_x + mx * 6, mm_y + my * 6, 6, 6, ventana.color(18, 18, 28));
+        variable jx: ent64 = mm_x + ent64(pos_x * 6.0);
+        variable jy: ent64 = mm_y + ent64(pos_y * 6.0);
+        ventana.rectangulo(jx - 2, jy - 2, 5, 5, ventana.color(249, 226, 175));
+        ventana.rectangulo(mm_x + ent64((pos_x + dir_x * 0.8) * 6.0) - 1, mm_y + ent64((pos_y + dir_y * 0.8) * 6.0) - 1, 3, 3, ventana.color(243, 139, 168));
+
+    # Barra HUD superior
+    ventana.rectangulo(0, 0, vw, BARRA_H, barra);
+    variable hud: carac[128];
+    armar_hud(dir(hud));
+    ventana.texto_en(12, 25, dir(hud), blanco);
+
+    ventana.presentar();
+
+función principal() -> ent64:
+    si !ventana.abrir("Huitzilopochtli - Raycaster 3D (Uxmal)", VENT_W, VENT_H):
+        consola.escribir("No se pudo abrir la ventana gráfica\n");
+        retornar 1;
+
+    variable modo_prueba: texto = sistema.quees("UXMAL_TEST");
+    variable es_prueba: lógico = (modo_prueba[0] == '1');
+
+    iniciar_mapa();
+
+    variable t_fps: ent64 = red.ahora_ms();
+    variable frames_fps: ent64 = 0;
+    variable cuadros: ent64 = 0;
+
+    mientras ventana.abierta():
+        variable t: ent64 = ventana.procesar_eventos();
+        si t == 27:
+            romper;
+        sino_si t == 119 || t == 87 || t == 65362:
+            mover(dir_x * 0.16, dir_y * 0.16);
+        sino_si t == 115 || t == 83 || t == 65364:
+            mover(-dir_x * 0.16, -dir_y * 0.16);
+        sino_si t == 97 || t == 65 || t == 65361:
+            rotar(-1.0);
+        sino_si t == 100 || t == 68 || t == 65363:
+            rotar(1.0);
+        sino_si t == 113 || t == 81:
+            mover(dir_y * 0.14, -dir_x * 0.14);
+        sino_si t == 101 || t == 69:
+            mover(-dir_y * 0.14, dir_x * 0.14);
+        sino_si t == 109 || t == 77:
+            mostrar_mapa = !mostrar_mapa;
+        sino_si t == 65480 || t == 102 || t == 70:
+            ventana.alternar_pantalla_completa();
+
+        dibujar();
+
+        frames_fps += 1;
+        variable ahora: ent64 = red.ahora_ms();
+        variable dt: ent64 = ahora - t_fps;
+        si dt >= 500:
+            fps_actual = (frames_fps * 1000) / dt;
+            frames_fps = 0;
+            t_fps = ahora;
+
+        cuadros += 1;
+        si es_prueba && cuadros >= 5:
+            romper;
+
+        sistema.dormir_ms(12);
+
+    ventana.cerrar();
+    si es_prueba:
+        consola.escribir("RAYCASTER_OK\n");
+    retornar 0;

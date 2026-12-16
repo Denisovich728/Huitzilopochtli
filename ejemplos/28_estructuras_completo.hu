@@ -1,0 +1,44 @@
+códice<tenoch.consola>;
+
+estructura empaquetada Cabecera:
+    tipo: nat8;
+    id: ent64;
+    tam: ent32;
+
+estructura PuntoReal:
+    activo: logico;
+    x: real64;
+    y: real64;
+
+global origen: PuntoReal;
+
+función (este: puntero PuntoReal) mover(dx: real64, dy: real64):
+    este[0].x += dx;
+    este[0].y += dy;
+
+función (este: puntero PuntoReal) suma() -> real64:
+    retornar este[0].x + este[0].y;
+
+función principal() -> ent64:
+    variable cab: Cabecera = Cabecera { 7, 10000000000, 42 };
+    origen = PuntoReal { x: 10.0, y: 20.0 };
+
+    variable p: PuntoReal = PuntoReal { verdadero, 1.5, 2.5 };
+    p.x += 2.5;
+
+    variable puntos: PuntoReal[3];
+    puntos[0] = PuntoReal { verdadero, 1.0, 2.0 };
+    puntos[1] = PuntoReal { verdadero, 3.0, 4.0 };
+    puntos[1].y *= 2.0;
+    puntos[0].mover(2.0, 3.0);
+
+    consola.escribir("cab=");
+    consola.escribir_ent(cab.id + cab.tam + cab.tipo);
+    consola.escribir(" origen=");
+    consola.escribir_real(origen.suma());
+    consola.escribir(" p=");
+    consola.escribir_real(p.suma());
+    consola.escribir(" arr=");
+    consola.escribir_real(puntos[0].suma() + puntos[1].y);
+    consola.escribir("\n");
+    retornar 0;

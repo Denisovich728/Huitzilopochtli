@@ -1,0 +1,47 @@
+# Módulo caja negra: cálculo de constantes mágicas para división entera 64-bit (algoritmo de Warren)
+
+global mag_M: ent64 = 0;
+global mag_s: ent64 = 0;
+global mag_add: ent64 = 0;
+
+publico funcion calcular(d: ent64):
+    variable two63: nat64 = nat64(1) << 63;
+    variable dn: nat64 = nat64(d);
+    variable anc: nat64 = two63 - nat64(1) - (two63 % dn);
+    variable p: ent64 = 63;
+    variable q1: nat64 = two63 / anc;
+    variable r1: nat64 = two63 % anc;
+    variable q2: nat64 = two63 / dn;
+    variable r2: nat64 = two63 % dn;
+    variable listo: ent64 = 0;
+    mientras listo == 0:
+        p += 1;
+        q1 = q1 + q1;
+        r1 = r1 + r1;
+        si r1 >= anc:
+            q1 += nat64(1);
+            r1 -= anc;
+        q2 = q2 + q2;
+        r2 = r2 + r2;
+        si r2 >= dn:
+            q2 += nat64(1);
+            r2 -= dn;
+        variable delta: nat64 = dn - r2;
+        si !(q1 < delta || (q1 == delta && r1 == nat64(0))):
+            listo = 1;
+    variable m_u: nat64 = q2 + nat64(1);
+    mag_M = ent64(m_u);
+    mag_s = p - 64;
+    si m_u >= two63:
+        mag_add = 1;
+    sino:
+        mag_add = 0;
+
+publico funcion magico() -> ent64:
+    retornar mag_M;
+
+publico funcion desp() -> ent64:
+    retornar mag_s;
+
+publico funcion sumar() -> ent64:
+    retornar mag_add;

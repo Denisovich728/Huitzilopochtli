@@ -1,0 +1,16 @@
+version: v0.6
+fecha: 2026-12-15T00:01:06-06:00
+nota: Versión base sin semilla: UTF-8, consola Windows y errores con contexto
+tamanos:
+ 152249 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.6/xochiquetzal.hu
+ 578120 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.6/xochiquetzal_linux.asm
+ 629469 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.6/xochiquetzal_windows.asm
+ 113176 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.6/xochiquetzal_linux
+ 123392 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.6/xochiquetzal_windows.exe
+1596406 total
+sha256:
+21ae25a9b732c0706ddc6f94bcd0d8fb100a0f882859b2c90bbf281717b20efd  xochiquetzal.hu
+16d33a544ef7271a5a6374328b5f9e1e8c280fb3cd79cb312397ac5203f2d3b9  xochiquetzal_linux.asm
+49ca9ad2a3517e1718e3700cd9248d4b786f413fec5d070e1cc4db06004c2d58  xochiquetzal_windows.asm
+7a9de3200fdcc4fcec4b35b751b2ec8113942e442c54d48e574e0bb999a23eef  xochiquetzal_linux
+71ab7cb40fcd2e56b6201472e2e29fd9779adeaeec00ccaac14c078cdaba15ed  xochiquetzal_windows.exe

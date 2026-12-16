@@ -1,0 +1,12 @@
+# Módulo de ejemplo para probar codice<mod_mate_extra> y >6 parámetros
+
+global factor_mod: ent64 = 10;
+
+funcion privada_oculta(x: ent64) -> ent64:
+    retornar x * 999;
+
+publico funcion suma8(a: ent64, b: ent64, c: ent64, d: ent64, e: ent64, f: ent64, g: ent64, h: ent64) -> ent64:
+    retornar a + b + c + d + e + f + g + h;
+
+publico funcion suma10(a: ent64, b: ent64, c: ent64, d: ent64, e: ent64, f: ent64, g: ent64, h: ent64, i: ent64, j: ent64) -> ent64:
+    retornar a + b + c + d + e + f + g + h + i + j + factor_mod;

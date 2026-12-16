@@ -1,0 +1,16 @@
+version: v0.12
+fecha: 2026-12-15T01:28:31-06:00
+nota: Tablas dinámicas sin límites fijos, enumeracion, segun, union, bitfields y punteros a función
+tamanos:
+ 221682 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.12/xochiquetzal.hu
+ 941442 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.12/xochiquetzal_linux.asm
+1035974 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.12/xochiquetzal_windows.asm
+ 156704 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.12/xochiquetzal_linux
+ 171008 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.12/xochiquetzal_windows.exe
+2526810 total
+sha256:
+e30c9709f61e511a6554c598829ad4b06bb14c079a4d023898eab23bbbe7e4ef  xochiquetzal.hu
+3aad21e69e1e19471e8444ef96170a3e7d2cf33792b25f58afbaebbd9cf40763  xochiquetzal_linux.asm
+011edc15de8241a96f3b20b720b8baf745be4b74b716b84f41bc54078e89865a  xochiquetzal_windows.asm
+15343c59ddabf9d7104c02e2baac5fd71d58e31f11c38f21df4c6944038b401d  xochiquetzal_linux
+27802b64e6999f5e71bd0ad86b780b5b2b958e90104df3a3df2c3aa835adf217  xochiquetzal_windows.exe

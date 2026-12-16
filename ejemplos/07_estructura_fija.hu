@@ -1,0 +1,24 @@
+# [SEMILLA] Ejemplo 07: Estructura fija (sin reordenamiento)
+codice<tenoch.consola>;
+
+estructura fija RegistroToken:
+    tipo: ent64;
+    linea: ent64;
+    columna: ent64;
+    lexema: texto;
+
+funcion principal() -> ent64:
+    variable tok: RegistroToken = RegistroToken {
+        tipo: 1,
+        linea: 12,
+        columna: 5,
+        lexema: "funcion"
+    };
+    variable ptr: puntero RegistroToken = dir(tok);
+
+    consola.escribir("Token: ");
+    consola.escribir(ptr[0].lexema);
+    consola.escribir(" en linea ");
+    consola.escribir_ent(ptr[0].linea);
+    consola.escribir("\n");
+    retornar 0;

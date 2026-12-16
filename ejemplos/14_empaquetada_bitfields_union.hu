@@ -1,0 +1,31 @@
+# [V1] Ejemplo 14: Estructura empaquetada, campos de bits y union sin etiqueta
+codice<tenoch.consola>;
+
+estructura empaquetada CabeceraPaquete:
+    version: nat8:4;
+    tipo: nat8:4;
+    longitud: nat16;
+    identificador: nat32;
+
+union ValorCompacto:
+    entero: ent64;
+    flotante: real64;
+    bytes: nat8[8];
+
+funcion principal() -> ent32:
+    variable cab: CabeceraPaquete = CabeceraPaquete {
+        version: 1,
+        tipo: 3,
+        longitud: 64,
+        identificador: 0xABCD
+    };
+
+    variable v: ValorCompacto;
+    v.entero = 0x400921FB54442D18;
+
+    consola.escribir("Cabecera tipo: ");
+    consola.escribir_ent(ent64(cab.tipo));
+    consola.escribir(", byte[0] union: ");
+    consola.escribir_ent(ent64(v.bytes[0]));
+    consola.escribir("\n");
+    retornar 0;

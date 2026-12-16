@@ -1,0 +1,19 @@
+# [SEMILLA] Ejemplo 10: FFI con externa funcion y modulo sistema
+codice<tenoch.sistema>;
+codice<tenoch.consola>;
+
+# Ejemplo de declaracion FFI (usada en Windows por tenoch.sistema)
+externa funcion GetCurrentProcessId() -> ent64;
+
+funcion principal() -> ent64:
+    variable total_args: ent64 = sistema.contar_args();
+    consola.escribir("Argumentos recibidos: ");
+    consola.escribir_ent(total_args);
+    consola.escribir("\n");
+
+    si total_args > 1:
+        consola.escribir("Primer arg: ");
+        consola.escribir(sistema.obtener_arg(1));
+        consola.escribir("\n");
+
+    retornar 0;

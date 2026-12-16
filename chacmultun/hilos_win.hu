@@ -1,0 +1,64 @@
+# Códice chacmultun.hilos_win — Multihilos y candados nativos para Windows (kernel32)
+
+externa funcion CreateThread(attr: ent64, stack: ent64, fn: funcion(puntero nat8) -> ent64, arg: puntero nat8, flags: ent64, tid: ent64) -> ent64;
+externa funcion WaitForSingleObject(h: ent64, ms: ent64) -> ent64;
+externa funcion GetExitCodeThread(h: ent64, code: puntero ent32) -> ent64;
+externa funcion CloseHandle(h: ent64) -> ent64;
+externa funcion InitializeCriticalSection(cs: puntero nat8);
+externa funcion EnterCriticalSection(cs: puntero nat8);
+externa funcion LeaveCriticalSection(cs: puntero nat8);
+externa funcion DeleteCriticalSection(cs: puntero nat8);
+externa funcion GetSystemInfo(info: puntero nat8);
+externa funcion GetProcessHeap() -> ent64;
+externa funcion HeapAlloc(heap: ent64, flags: ent64, bytes: ent64) -> puntero nat8;
+externa funcion HeapFree(heap: ent64, flags: ent64, ptr: puntero nat8) -> ent64;
+
+publico funcion lanzar(fn: funcion(puntero nat8) -> ent64, arg: puntero nat8) -> ent64:
+    retornar CreateThread(0, 0, fn, arg, 0, 0);
+
+publico funcion esperar(hilo: ent64) -> ent64:
+    si hilo == 0:
+        retornar -1;
+    # INFINITE = 0xFFFFFFFF
+    WaitForSingleObject(hilo, 0xFFFFFFFF);
+    variable code: ent32 = 0;
+    GetExitCodeThread(hilo, dir(code));
+    CloseHandle(hilo);
+    retornar ent64(code);
+
+publico funcion nucleos() -> ent64:
+    variable info: nat8[64];
+    para i en 0..64:
+        info[i] = 0;
+    GetSystemInfo(dir(info));
+    # SYSTEM_INFO.dwNumberOfProcessors en offset 32 (Win64, 32 bits little-endian)
+    variable b0: ent64 = ent64(info[32]);
+    variable b1: ent64 = ent64(info[33]);
+    variable b2: ent64 = ent64(info[34]);
+    variable b3: ent64 = ent64(info[35]);
+    variable n: ent64 = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
+    si n < 1:
+        retornar 1;
+    retornar n;
+
+publico funcion crear_candado() -> puntero nat8:
+    variable heap: ent64 = GetProcessHeap();
+    # HEAP_ZERO_MEMORY = 8
+    variable cs: puntero nat8 = HeapAlloc(heap, 8, 64);
+    si cs == nulo:
+        retornar nulo;
+    InitializeCriticalSection(cs);
+    retornar cs;
+
+publico funcion bloquear(candado: puntero nat8):
+    si candado != nulo:
+        EnterCriticalSection(candado);
+
+publico funcion desbloquear(candado: puntero nat8):
+    si candado != nulo:
+        LeaveCriticalSection(candado);
+
+publico funcion destruir_candado(candado: puntero nat8):
+    si candado != nulo:
+        DeleteCriticalSection(candado);
+        HeapFree(GetProcessHeap(), 0, candado);

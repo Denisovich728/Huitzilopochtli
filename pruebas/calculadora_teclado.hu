@@ -1,0 +1,50 @@
+# [SEMILLA] Calculadora interactiva por teclado con tenoch.consola
+codice<tenoch.consola>;
+
+funcion principal() -> ent64:
+    consola.escribir("Tu nombre: ");
+    variable nombre: texto = consola.leer_linea();
+
+    consola.escribir("Ingresa A: ");
+    variable a: ent64 = consola.leer_ent();
+
+    consola.escribir("Ingresa B: ");
+    variable b: ent64 = consola.leer_ent();
+
+    variable suma: ent64 = a + b;
+    variable resta: ent64 = a - b;
+    variable mult: ent64 = a * b;
+    variable divi: ent64 = a / b;
+    variable mod: ent64 = a % b;
+    variable div_dec: real64 = real64(a) / real64(b);
+
+    consola.escribir("Ingresa un decimal: ");
+    variable d: real64 = consola.leer_real();
+    variable doble_d: real64 = d * 2.5;
+
+    variable acum: ent64 = a;
+    acum *= 2;
+    acum += b;
+    acum /= 2;
+
+    consola.escribir("Hola ");
+    consola.escribir(nombre);
+    consola.escribir("\n+ = ");
+    consola.escribir_ent(suma);
+    consola.escribir("\n- = ");
+    consola.escribir_ent(resta);
+    consola.escribir("\n* = ");
+    consola.escribir_ent(mult);
+    consola.escribir("\n/ (ent) = ");
+    consola.escribir_ent(divi);
+    consola.escribir("\n/ (real) = ");
+    consola.escribir_real(div_dec);
+    consola.escribir("\n% = ");
+    consola.escribir_ent(mod);
+    consola.escribir("\nacum = ");
+    consola.escribir_ent(acum);
+    consola.escribir("\nd * 2.5 = ");
+    consola.escribir_real(doble_d);
+    consola.escribir("\n");
+
+    retornar 0;

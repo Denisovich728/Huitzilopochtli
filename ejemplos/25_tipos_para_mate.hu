@@ -1,0 +1,34 @@
+# Ejemplo 25: tipos con tamano, ciclo para y tenoch.mate
+codice<tenoch.consola>;
+codice<tenoch.mate>;
+
+global muestras: ent16[8];
+
+funcion promedio(n: ent32) -> real32:
+    variable suma: ent32 = 0;
+    para i en 0..n:
+        suma += muestras[i];          # ent16 cabe en ent32: se convierte solo
+    retornar real32(suma) / real32(n);
+
+funcion principal() -> ent32:
+    para i en 0..8:
+        muestras[i] = ent16(i * 1000);
+
+    consola.escribir("promedio = ");
+    consola.escribir_real(real64(promedio(8)));
+
+    variable x: nat8 = 250;
+    x += 10;                          # cada tipo da la vuelta dentro de su tamano
+    consola.escribir(", nat8 250+10 = ");
+    consola.escribir_ent(x);
+
+    variable mayor: ent64 = 0;
+    para v en 1..=5:
+        mayor = mate.maximo(mayor, mate.leytlatoani(3 - v) * v);
+    consola.escribir(", mayor = ");
+    consola.escribir_ent(mayor);
+
+    consola.escribir(", diagonal = ");
+    consola.escribir_real(mate.raizcuadrada(2.0));
+    consola.escribir("\n");
+    retornar 0;

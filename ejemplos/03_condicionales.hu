@@ -1,0 +1,15 @@
+# [SEMILLA] Ejemplo 03: Condicionales si / sino_si / sino y logica
+codice<tenoch.consola>;
+
+funcion principal() -> ent64:
+    variable edad: ent64 = 20;
+    variable tiene_llave: logico = verdadero;
+
+    si edad >= 18 && tiene_llave:
+        consola.escribir("Acceso permitido\n");
+    sino_si edad >= 18 || !tiene_llave:
+        consola.escribir("Revision manual\n");
+    sino:
+        consola.escribir("Acceso denegado\n");
+
+    retornar 0;

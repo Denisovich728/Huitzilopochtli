@@ -1,0 +1,129 @@
+# Códice chichen.red_win — Red TCP nativa para Windows (Winsock2 / ws2_32)
+
+externa funcion WSAStartup(ver: ent64, data: puntero nat8) -> ent64;
+externa funcion WSACleanup() -> ent64;
+externa funcion socket(dom: ent64, tipo: ent64, proto: ent64) -> ent64;
+externa funcion setsockopt(fd: ent64, nivel: ent64, opt: ent64, val: puntero ent32, lon: ent64) -> ent64;
+externa funcion bind(fd: ent64, addr: puntero nat8, lon: ent64) -> ent64;
+externa funcion listen(fd: ent64, backlog: ent64) -> ent64;
+externa funcion accept(fd: ent64, addr: puntero nat8, lon: puntero ent32) -> ent64;
+externa funcion connect(fd: ent64, addr: puntero nat8, lon: ent64) -> ent64;
+externa funcion send(sock: ent64, buf: texto, lon: ent64, flags: ent64) -> ent64;
+externa funcion recv(sock: ent64, buf: puntero carac, lon: ent64, flags: ent64) -> ent64;
+externa funcion closesocket(sock: ent64) -> ent64;
+
+global wsa_data: nat8[512];
+
+funcion c_int(v: ent64) -> ent64:
+    variable r: ent32 = ent32(v);
+    retornar r;
+
+funcion lon_texto_red_win(s: texto) -> ent64:
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        i += 1;
+    retornar i;
+
+funcion llenar_sockaddr_win(sa: puntero nat8, ip: texto, puerto: ent64) -> logico:
+    si puerto < 0 || puerto > 65535:
+        retornar falso;
+    para i en 0..16:
+        sa[i] = 0;
+    # AF_INET = 2 (little-endian 16-bit), sin_port (big-endian 16-bit)
+    sa[0] = 2;
+    sa[1] = 0;
+    sa[2] = nat8((puerto >> 8) & 255);
+    sa[3] = nat8(puerto & 255);
+    si ip == nulo:
+        retornar verdadero;
+    variable oct: ent64 = 0;
+    variable val: ent64 = 0;
+    variable hay_dig: logico = falso;
+    variable idx: ent64 = 0;
+    mientras ip[idx] != '\0':
+        variable c: carac = ip[idx];
+        si c >= '0' && c <= '9':
+            val = val * 10 + (ent64(c) - 48);
+            si val > 255:
+                retornar falso;
+            hay_dig = verdadero;
+        sino_si c == '.':
+            si !hay_dig || oct >= 3:
+                retornar falso;
+            sa[4 + oct] = nat8(val);
+            oct += 1;
+            val = 0;
+            hay_dig = falso;
+        sino:
+            retornar falso;
+        idx += 1;
+    si !hay_dig || oct != 3:
+        retornar falso;
+    sa[7] = nat8(val);
+    retornar verdadero;
+
+publico funcion iniciar() -> logico:
+    retornar c_int(WSAStartup(0x0202, dir(wsa_data))) == 0;
+
+publico funcion finalizar():
+    WSACleanup();
+
+publico funcion escuchar(puerto: ent64) -> ent64:
+    variable sa: nat8[16];
+    si !llenar_sockaddr_win(dir(sa), nulo, puerto):
+        retornar -1;
+    # AF_INET = 2, SOCK_STREAM = 1, IPPROTO_TCP = 0
+    variable fd: ent64 = socket(2, 1, 0);
+    si fd < 0:
+        retornar -1;
+    # SOL_SOCKET = 0xFFFF (65535), SO_REUSEADDR = 4 en Winsock2
+    variable opt: ent32 = 1;
+    setsockopt(fd, 65535, 4, dir(opt), 4);
+    si c_int(bind(fd, dir(sa), 16)) < 0:
+        closesocket(fd);
+        retornar -1;
+    si c_int(listen(fd, 16)) < 0:
+        closesocket(fd);
+        retornar -1;
+    retornar fd;
+
+publico funcion aceptar(servidor: ent64) -> ent64:
+    retornar accept(servidor, nulo, nulo);
+
+publico funcion conectar(ip: texto, puerto: ent64) -> ent64:
+    si ip == nulo:
+        retornar -1;
+    variable sa: nat8[16];
+    si !llenar_sockaddr_win(dir(sa), ip, puerto):
+        retornar -1;
+    variable fd: ent64 = socket(2, 1, 0);
+    si fd < 0:
+        retornar -1;
+    si c_int(connect(fd, dir(sa), 16)) < 0:
+        closesocket(fd);
+        retornar -1;
+    retornar fd;
+
+publico funcion enviar(sock: ent64, datos: texto, lon: ent64) -> ent64:
+    si sock < 0 || datos == nulo || lon < 0:
+        retornar -1;
+    retornar c_int(send(sock, datos, lon, 0));
+
+publico funcion enviar_texto(sock: ent64, s: texto) -> ent64:
+    si s == nulo:
+        retornar -1;
+    retornar enviar(sock, s, lon_texto_red_win(s));
+
+publico funcion recibir(sock: ent64, buf: puntero carac, max_bytes: ent64) -> ent64:
+    si sock < 0 || buf == nulo:
+        retornar -1;
+    si max_bytes <= 0:
+        retornar 0;
+    variable n: ent64 = c_int(recv(sock, buf, max_bytes - 1, 0));
+    si n >= 0:
+        buf[n] = '\0';
+    retornar n;
+
+publico funcion cerrar(sock: ent64):
+    si sock >= 0:
+        closesocket(sock);

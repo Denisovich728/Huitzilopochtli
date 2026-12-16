@@ -1,0 +1,47 @@
+# Ejemplo 41: Multihilos y candados con el códice chacmultun.hilos
+
+códice<tenoch.consola>;
+códice<chacmultun.hilos>;
+
+global total: ent64 = 0;
+global candado: puntero nat8 = nulo;
+global ids: nat8[4];
+
+función trabajador(arg: puntero nat8) -> ent64:
+    variable id: ent64 = ent64(arg[0]);
+    para i en 0..25000:
+        hilos.bloquear(candado);
+        total += 1;
+        hilos.desbloquear(candado);
+    retornar id;
+
+función principal() -> ent64:
+    candado = hilos.crear_candado();
+    si candado == nulo:
+        consola.escribir("Error creando candado\n");
+        retornar 1;
+
+    variable hs: ent64[4];
+    para i en 0..4:
+        ids[i] = nat8(i + 1);
+        variable h: ent64 = hilos.lanzar(trabajador, dir(ids) + i);
+        hs[i] = h;
+
+    variable suma_ret: ent64 = 0;
+    para i en 0..4:
+        suma_ret += hilos.esperar(hs[i]);
+
+    hilos.destruir_candado(candado);
+
+    variable nok: ent64 = 0;
+    si hilos.nucleos() >= 1:
+        nok = 1;
+
+    consola.escribir("total=");
+    consola.escribir_ent(total);
+    consola.escribir(" ret=");
+    consola.escribir_ent(suma_ret);
+    consola.escribir(" nucleos_ok=");
+    consola.escribir_ent(nok);
+    consola.escribir("\n");
+    retornar 0;

@@ -1,0 +1,16 @@
+version: v0.10
+fecha: 2026-12-15T00:59:12-06:00
+nota: ASM comentado con líneas .hu y ejemplo completo para aprender
+tamanos:
+ 192389 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.10/xochiquetzal.hu
+ 827104 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.10/xochiquetzal_linux.asm
+ 909388 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.10/xochiquetzal_windows.asm
+ 136424 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.10/xochiquetzal_linux
+ 151040 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.10/xochiquetzal_windows.exe
+2216345 total
+sha256:
+b3dcb6af70216f29eb7ba88c98baf2cc7306e8cf76c5c54bf81b2534e6cbc2af  xochiquetzal.hu
+d106a71afb1c5056600820d87cae581a8e098935ef4bc0ed4225bcc6e46b3468  xochiquetzal_linux.asm
+b40f5f12252cf4101b1d60a4d3d0040737c844a324e32febae6f80ecb731c76b  xochiquetzal_windows.asm
+59d6bc4a9f4682f719ddeb4b8a87b1e805d6a148ccbf560e19c8c67c5518a1ad  xochiquetzal_linux
+1114823ea923f4226c7d2b4b811196bc11549cedb8c5922475f2f3b970eb8db6  xochiquetzal_windows.exe

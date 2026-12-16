@@ -1,0 +1,418 @@
+# Ejemplo 36: Juego Tetris con interfaz gráfica nativa (códice uxmal.ventana)
+# Ejecuta con: ./xochi ejecutemos ejemplos/36_tetris_gui.hu
+
+códice<tenoch.consola>;
+códice<tenoch.sistema>;
+códice<uxmal.ventana>;
+
+constante COLS: ent64 = 10;
+constante FILAS: ent64 = 20;
+constante CELDA: ent64 = 26;
+constante MARGEN: ent64 = 16;
+constante BARRA_H: ent64 = 38;
+constante TAB_X: ent64 = 16;
+constante TAB_Y: ent64 = 54;
+constante PANEL_X: ent64 = 292;
+constante VENT_W: ent64 = 504;
+constante VENT_H: ent64 = 590;
+
+global tablero: ent64[200];
+global pieza_tipo: ent64 = 0;
+global pieza_rot: ent64 = 0;
+global pieza_x: ent64 = 3;
+global pieza_y: ent64 = 0;
+global sig_tipo: ent64 = 1;
+
+global puntos: ent64 = 0;
+global lineas: ent64 = 0;
+global nivel: ent64 = 1;
+global record: ent64 = 0;
+global perdido: lógico = falso;
+global pausado: lógico = falso;
+global semilla: ent64 = 246353424;
+
+función azar(limite: ent64) -> ent64:
+    semilla = (semilla * 1103515245 + 12345) & 0x7FFFFFFF;
+    retornar (semilla / 16) % limite;
+
+función color_pieza(idx: ent64) -> ent64:
+    segun idx:
+        caso 1:
+            retornar ventana.color(137, 220, 235);
+        caso 2:
+            retornar ventana.color(249, 226, 175);
+        caso 3:
+            retornar ventana.color(203, 166, 247);
+        caso 4:
+            retornar ventana.color(166, 227, 161);
+        caso 5:
+            retornar ventana.color(243, 139, 168);
+        caso 6:
+            retornar ventana.color(137, 180, 250);
+        caso 7:
+            retornar ventana.color(250, 179, 135);
+        defecto:
+            retornar ventana.color(108, 112, 134);
+
+función celda_base(tipo: ent64, bx: ent64, by: ent64) -> lógico:
+    segun tipo:
+        caso 0:
+            # I
+            retornar by == 1 && bx >= 0 && bx <= 3;
+        caso 1:
+            # O
+            retornar (bx == 1 || bx == 2) && (by == 0 || by == 1);
+        caso 2:
+            # T
+            retornar (by == 0 && bx == 1) || (by == 1 && bx >= 0 && bx <= 2);
+        caso 3:
+            # S
+            retornar (by == 0 && (bx == 1 || bx == 2)) || (by == 1 && (bx == 0 || bx == 1));
+        caso 4:
+            # Z
+            retornar (by == 0 && (bx == 0 || bx == 1)) || (by == 1 && (bx == 1 || bx == 2));
+        caso 5:
+            # J
+            retornar (by == 0 && bx == 0) || (by == 1 && bx >= 0 && bx <= 2);
+        caso 6:
+            # L
+            retornar (by == 0 && bx == 2) || (by == 1 && bx >= 0 && bx <= 2);
+        defecto:
+            retornar falso;
+
+función celda_pieza(tipo: ent64, rot: ent64, lx: ent64, ly: ent64) -> lógico:
+    si tipo == 1:
+        retornar celda_base(tipo, lx, ly);
+    si tipo == 0:
+        variable bx: ent64 = lx;
+        variable by: ent64 = ly;
+        si rot == 1:
+            bx = ly;
+            by = 3 - lx;
+        sino_si rot == 2:
+            bx = 3 - lx;
+            by = 3 - ly;
+        sino_si rot == 3:
+            bx = 3 - ly;
+            by = lx;
+        retornar celda_base(0, bx, by);
+    si lx < 0 || lx > 2 || ly < 0 || ly > 2:
+        retornar falso;
+    variable bx: ent64 = lx;
+    variable by: ent64 = ly;
+    si rot == 1:
+        bx = ly;
+        by = 2 - lx;
+    sino_si rot == 2:
+        bx = 2 - lx;
+        by = 2 - ly;
+    sino_si rot == 3:
+        bx = 2 - ly;
+        by = lx;
+    retornar celda_base(tipo, bx, by);
+
+función puede_colocar(tipo: ent64, rot: ent64, px: ent64, py: ent64) -> lógico:
+    para ly en 0..4:
+        para lx en 0..4:
+            si celda_pieza(tipo, rot, lx, ly):
+                variable gx: ent64 = px + lx;
+                variable gy: ent64 = py + ly;
+                si gx < 0 || gx >= COLS || gy >= FILAS:
+                    retornar falso;
+                si gy >= 0 && tablero[gy * COLS + gx] != 0:
+                    retornar falso;
+    retornar verdadero;
+
+función sacar_pieza():
+    pieza_tipo = sig_tipo;
+    sig_tipo = azar(7);
+    pieza_rot = 0;
+    pieza_x = 3;
+    pieza_y = 0;
+    si !puede_colocar(pieza_tipo, pieza_rot, pieza_x, pieza_y):
+        perdido = verdadero;
+
+función reiniciar():
+    para i en 0..200:
+        tablero[i] = 0;
+    puntos = 0;
+    lineas = 0;
+    nivel = 1;
+    perdido = falso;
+    pausado = falso;
+    sig_tipo = azar(7);
+    sacar_pieza();
+
+función fijar_pieza():
+    para ly en 0..4:
+        para lx en 0..4:
+            si celda_pieza(pieza_tipo, pieza_rot, lx, ly):
+                variable gx: ent64 = pieza_x + lx;
+                variable gy: ent64 = pieza_y + ly;
+                si gy >= 0 && gy < FILAS && gx >= 0 && gx < COLS:
+                    tablero[gy * COLS + gx] = pieza_tipo + 1;
+
+    variable borradas: ent64 = 0;
+    variable y: ent64 = FILAS - 1;
+    mientras y >= 0:
+        variable llena: lógico = verdadero;
+        para x en 0..COLS:
+            si tablero[y * COLS + x] == 0:
+                llena = falso;
+                romper;
+        si llena:
+            borradas += 1;
+            variable yy: ent64 = y;
+            mientras yy > 0:
+                para x en 0..COLS:
+                    tablero[yy * COLS + x] = tablero[(yy - 1) * COLS + x];
+                yy -= 1;
+            para x en 0..COLS:
+                tablero[x] = 0;
+        sino:
+            y -= 1;
+
+    si borradas > 0:
+        lineas += borradas;
+        variable base_pts: ent64 = 100;
+        si borradas == 2:
+            base_pts = 300;
+        sino_si borradas == 3:
+            base_pts = 500;
+        sino_si borradas >= 4:
+            base_pts = 800;
+        puntos += base_pts * nivel;
+        nivel = 1 + (lineas / 10);
+        si puntos > record:
+            record = puntos;
+
+    sacar_pieza();
+
+función rotar_pieza():
+    variable rot_n: ent64 = (pieza_rot + 1) & 3;
+    variable patadas: ent64[5];
+    patadas[0] = 0;
+    patadas[1] = -1;
+    patadas[2] = 1;
+    patadas[3] = -2;
+    patadas[4] = 2;
+    para i en 0..5:
+        variable nx: ent64 = pieza_x + patadas[i];
+        si puede_colocar(pieza_tipo, rot_n, nx, pieza_y):
+            pieza_x = nx;
+            pieza_rot = rot_n;
+            retornar;
+
+función escribir_txt(buf: puntero carac, pos: ent64, s: texto) -> ent64:
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        buf[pos] = s[i];
+        pos += 1;
+        i += 1;
+    retornar pos;
+
+función escribir_num(buf: puntero carac, pos: ent64, n: ent64) -> ent64:
+    si n == 0:
+        buf[pos] = '0';
+        retornar pos + 1;
+    variable tmp: carac[24];
+    variable k: ent64 = 0;
+    variable v: ent64 = n;
+    mientras v > 0:
+        tmp[k] = carac(48 + (v % 10));
+        k += 1;
+        v /= 10;
+    mientras k > 0:
+        k -= 1;
+        buf[pos] = tmp[k];
+        pos += 1;
+    retornar pos;
+
+función armar_etiqueta(buf: puntero carac, pref: texto, val: ent64):
+    variable p: ent64 = escribir_txt(buf, 0, pref);
+    p = escribir_num(buf, p, val);
+    buf[p] = '\0';
+
+función dibujar_bloque(px: ent64, py: ent64, tam: ent64, col: ent64):
+    variable borde_osc: ent64 = ventana.color(17, 17, 27);
+    ventana.rectangulo(px, py, tam, tam, borde_osc);
+    ventana.rectangulo(px + 2, py + 2, tam - 4, tam - 4, col);
+
+función dibujar():
+    variable fondo: ent64 = ventana.color(24, 24, 37);
+    variable barra: ent64 = ventana.color(49, 50, 68);
+    variable borde: ent64 = ventana.color(88, 91, 112);
+    variable celda_a: ent64 = ventana.color(30, 30, 46);
+    variable celda_b: ent64 = ventana.color(34, 34, 52);
+    variable fantasma: ent64 = ventana.color(69, 71, 90);
+    variable blanco: ent64 = ventana.color(205, 214, 244);
+    variable aviso: ent64 = ventana.color(249, 226, 175);
+    variable rojo: ent64 = ventana.color(243, 139, 168);
+
+    ventana.limpiar(fondo);
+
+    # Barra superior
+    ventana.rectangulo(0, 0, VENT_W, BARRA_H, barra);
+    ventana.texto_en(16, 24, "Huitzilopochtli + Uxmal : TETRIS", blanco);
+
+    # Marco y cuadrícula del tablero
+    ventana.rectangulo(TAB_X - 2, TAB_Y - 2, COLS * CELDA + 4, FILAS * CELDA + 4, borde);
+    para y en 0..FILAS:
+        para x en 0..COLS:
+            variable col_f: ent64 = celda_a;
+            si ((x + y) & 1) == 1:
+                col_f = celda_b;
+            ventana.rectangulo(TAB_X + x * CELDA, TAB_Y + y * CELDA, CELDA, CELDA, col_f);
+
+    # Bloques fijados
+    para y en 0..FILAS:
+        para x en 0..COLS:
+            variable cidx: ent64 = tablero[y * COLS + x];
+            si cidx != 0:
+                dibujar_bloque(TAB_X + x * CELDA, TAB_Y + y * CELDA, CELDA, color_pieza(cidx));
+
+    # Pieza fantasma y pieza activa
+    si !perdido:
+        variable gy: ent64 = pieza_y;
+        mientras puede_colocar(pieza_tipo, pieza_rot, pieza_x, gy + 1):
+            gy += 1;
+        si gy > pieza_y:
+            para ly en 0..4:
+                para lx en 0..4:
+                    si celda_pieza(pieza_tipo, pieza_rot, lx, ly):
+                        variable py: ent64 = gy + ly;
+                        si py >= 0:
+                            ventana.rectangulo(TAB_X + (pieza_x + lx) * CELDA + 4, TAB_Y + py * CELDA + 4, CELDA - 8, CELDA - 8, fantasma);
+
+        variable col_act: ent64 = color_pieza(pieza_tipo + 1);
+        para ly en 0..4:
+            para lx en 0..4:
+                si celda_pieza(pieza_tipo, pieza_rot, lx, ly):
+                    variable py: ent64 = pieza_y + ly;
+                    si py >= 0:
+                        dibujar_bloque(TAB_X + (pieza_x + lx) * CELDA, TAB_Y + py * CELDA, CELDA, col_act);
+
+    # Panel derecho: siguiente pieza, marcador y controles
+    ventana.rectangulo(PANEL_X, TAB_Y, 196, 150, barra);
+    ventana.texto_en(PANEL_X + 16, TAB_Y + 24, "Siguiente:", blanco);
+    variable col_sig: ent64 = color_pieza(sig_tipo + 1);
+    para ly en 0..4:
+        para lx en 0..4:
+            si celda_pieza(sig_tipo, 0, lx, ly):
+                dibujar_bloque(PANEL_X + 46 + lx * 24, TAB_Y + 46 + ly * 24, 24, col_sig);
+
+    ventana.rectangulo(PANEL_X, TAB_Y + 166, 196, 150, barra);
+    variable txt_buf: carac[64];
+    armar_etiqueta(dir(txt_buf), "Puntos: ", puntos);
+    ventana.texto_en(PANEL_X + 16, TAB_Y + 196, dir(txt_buf), blanco);
+    armar_etiqueta(dir(txt_buf), "Lineas: ", lineas);
+    ventana.texto_en(PANEL_X + 16, TAB_Y + 228, dir(txt_buf), blanco);
+    armar_etiqueta(dir(txt_buf), "Nivel:  ", nivel);
+    ventana.texto_en(PANEL_X + 16, TAB_Y + 260, dir(txt_buf), blanco);
+    armar_etiqueta(dir(txt_buf), "Record: ", record);
+    ventana.texto_en(PANEL_X + 16, TAB_Y + 292, dir(txt_buf), aviso);
+
+    ventana.rectangulo(PANEL_X, TAB_Y + 332, 196, 188, barra);
+    ventana.texto_en(PANEL_X + 14, TAB_Y + 360, "Controles:", aviso);
+    ventana.texto_en(PANEL_X + 14, TAB_Y + 388, "A/D o Izq/Der: Mover", blanco);
+    ventana.texto_en(PANEL_X + 14, TAB_Y + 414, "W o Arriba:    Rotar", blanco);
+    ventana.texto_en(PANEL_X + 14, TAB_Y + 440, "S o Abajo:     Bajar", blanco);
+    ventana.texto_en(PANEL_X + 14, TAB_Y + 466, "Espacio:       Caer", blanco);
+    ventana.texto_en(PANEL_X + 14, TAB_Y + 492, "P:Pausa R:Reiniciar", blanco);
+
+    si pausado && !perdido:
+        ventana.rectangulo(TAB_X + 20, TAB_Y + 220, 220, 50, barra);
+        ventana.texto_en(TAB_X + 46, TAB_Y + 250, "PAUSA (P para seguir)", aviso);
+
+    si perdido:
+        ventana.rectangulo(TAB_X + 10, TAB_Y + 210, 240, 62, barra);
+        ventana.texto_en(TAB_X + 76, TAB_Y + 236, "GAME OVER", rojo);
+        ventana.texto_en(TAB_X + 24, TAB_Y + 258, "R o Espacio para reiniciar", blanco);
+
+    ventana.presentar();
+
+función principal() -> ent64:
+    si !ventana.abrir("Huitzilopochtli - Tetris GUI (Uxmal)", VENT_W, VENT_H):
+        consola.escribir("No se pudo abrir la ventana gráfica\n");
+        retornar 1;
+
+    variable modo_prueba: texto = sistema.quees("UXMAL_TEST");
+    variable es_prueba: lógico = (modo_prueba[0] == '1');
+
+    reiniciar();
+    dibujar();
+
+    variable acum_ms: ent64 = 0;
+    variable pasos: ent64 = 0;
+
+    mientras ventana.abierta():
+        variable t: ent64 = ventana.procesar_eventos();
+        si t == 27:
+            romper;
+        sino_si t == 112 || t == 80:
+            si !perdido:
+                pausado = !pausado;
+                dibujar();
+        sino_si t == 114 || t == 82:
+            reiniciar();
+            dibujar();
+            acum_ms = 0;
+        sino_si perdido && t == 32:
+            reiniciar();
+            dibujar();
+            acum_ms = 0;
+        sino_si !perdido && !pausado:
+            si t == 97 || t == 65 || t == 65361:
+                si puede_colocar(pieza_tipo, pieza_rot, pieza_x - 1, pieza_y):
+                    pieza_x -= 1;
+                    dibujar();
+            sino_si t == 100 || t == 68 || t == 65363:
+                si puede_colocar(pieza_tipo, pieza_rot, pieza_x + 1, pieza_y):
+                    pieza_x += 1;
+                    dibujar();
+            sino_si t == 115 || t == 83 || t == 65364:
+                si puede_colocar(pieza_tipo, pieza_rot, pieza_x, pieza_y + 1):
+                    pieza_y += 1;
+                    puntos += 1;
+                    si puntos > record:
+                        record = puntos;
+                sino:
+                    fijar_pieza();
+                acum_ms = 0;
+                dibujar();
+            sino_si t == 119 || t == 87 || t == 65362:
+                rotar_pieza();
+                dibujar();
+            sino_si t == 32:
+                mientras puede_colocar(pieza_tipo, pieza_rot, pieza_x, pieza_y + 1):
+                    pieza_y += 1;
+                    puntos += 2;
+                si puntos > record:
+                    record = puntos;
+                fijar_pieza();
+                acum_ms = 0;
+                dibujar();
+
+        variable paso_ms: ent64 = 600 - (nivel - 1) * 50;
+        si paso_ms < 90:
+            paso_ms = 90;
+
+        si !perdido && !pausado && acum_ms >= paso_ms:
+            si puede_colocar(pieza_tipo, pieza_rot, pieza_x, pieza_y + 1):
+                pieza_y += 1;
+            sino:
+                fijar_pieza();
+            dibujar();
+            acum_ms = 0;
+            pasos += 1;
+
+        si es_prueba && pasos >= 1:
+            romper;
+
+        sistema.dormir_ms(16);
+        acum_ms += 16;
+
+    ventana.cerrar();
+    si es_prueba:
+        consola.escribir("TETRIS_GUI_OK\n");
+    retornar 0;

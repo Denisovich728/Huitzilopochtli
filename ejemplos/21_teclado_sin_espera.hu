@@ -1,0 +1,22 @@
+# [SEMILLA] Ejemplo 21: tecla sin espera y pausa en milisegundos
+codice<tenoch.consola>;
+codice<tenoch.sistema>;
+
+funcion principal() -> ent64:
+    consola.escribir("Presiona teclas (q para salir)\n");
+
+    variable vueltas: ent64 = 0;
+    mientras vueltas < 200:
+        variable tecla: carac = consola.tecla_sin_espera();
+        si tecla == 'q':
+            consola.escribir("Adios\n");
+            retornar 0;
+        si tecla != 0:
+            consola.escribir("Codigo de tecla: ");
+            consola.escribir_ent(tecla);
+            consola.escribir("\n");
+        sistema.dormir_ms(50);
+        vueltas += 1;
+
+    consola.escribir("Tiempo agotado\n");
+    retornar 0;

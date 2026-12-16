@@ -1,0 +1,42 @@
+{
+  "name": "huitzilopochtli-lang",
+  "displayName": "Huitzilopochtli (.hu)",
+  "description": "Resaltado de sintaxis e icono oficial para el lenguaje Huitzilopochtli",
+  "version": "0.1.0",
+  "publisher": "FelipeDenis",
+  "license": "Apache-2.0",
+  "icon": "logo.svg",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "huitzilopochtli",
+        "aliases": [
+          "Huitzilopochtli",
+          "huitzilopochtli",
+          "hu"
+        ],
+        "extensions": [
+          ".hu"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./logo.svg",
+          "dark": "./logo.svg"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "huitzilopochtli",
+        "scopeName": "source.huitzilopochtli",
+        "path": "./syntaxes/huitzilopochtli.tmLanguage.json"
+      }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+# [SEMILLA] Ejemplo 22: arreglos, sistema.quees y sistema.terminalo
+codice<tenoch.consola>;
+codice<tenoch.sistema>;
+
+funcion principal() -> ent64:
+    variable t: ent64[4];
+    t[0] = 1000;
+    t[1] = 2000;
+    consola.escribir_ent(t[0] + t[1]);
+    consola.escribir("\n");
+
+    consola.escribir("saludo=");
+    consola.escribir(sistema.quees("HU_SALUDO"));
+    consola.escribir("\nvacia=[");
+    consola.escribir(sistema.quees("HU_NO_EXISTE"));
+    consola.escribir("]\n");
+
+    sistema.terminalo(7);
+    consola.escribir("esto no se imprime\n");
+    retornar 0;

@@ -1,0 +1,91 @@
+# Módulo caja negra: emisor dinámico de ensamblador NASM
+
+codice<tenoch.archivo>;
+codice<tenoch.memoria>;
+codice<tenoch.consola>;
+codice<tenoch.sistema>;
+
+global buf_asm: puntero carac = nulo;
+global cap_asm: ent64 = 0;
+global pos_asm: ent64 = 0;
+
+funcion crecer_asm(p: puntero carac, viejo: ent64, nuevo: ent64) -> puntero carac:
+    variable np: puntero carac = memoria.damebloque(nuevo);
+    si np == nulo:
+        consola.escribir("Error: sin memoria al ampliar búfer ASM\n");
+        sistema.terminalo(1);
+    si p != nulo && viejo > 0:
+        memoria.copialoya(np, p, viejo);
+        memoria.adiosbloque(p);
+    retornar np;
+
+publico funcion iniciar():
+    cap_asm = 2097152;
+    buf_asm = crecer_asm(nulo, 0, cap_asm);
+    pos_asm = 0;
+
+publico funcion carac_em(c: carac):
+    si (pos_asm + 16) >= cap_asm:
+        variable nuevo_asm: ent64 = cap_asm * 2;
+        buf_asm = crecer_asm(buf_asm, cap_asm, nuevo_asm);
+        cap_asm = nuevo_asm;
+    buf_asm[pos_asm] = c;
+    pos_asm += 1;
+
+publico funcion nl():
+    carac_em('\n');
+
+publico funcion texto_em(s: texto):
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        carac_em(s[i]);
+        i += 1;
+
+publico funcion rango(src: texto, ini: ent64, len: ent64):
+    variable i: ent64 = 0;
+    mientras i < len:
+        carac_em(src[ini + i]);
+        i += 1;
+
+publico funcion ent(n: ent64):
+    si n < 0:
+        carac_em('-');
+        n = -n;
+        si n < 0:
+            texto_em("9223372036854775808");
+            retornar;
+    si n == 0:
+        carac_em('0');
+        retornar;
+    variable dig: carac[24];
+    variable k: ent64 = 0;
+    mientras n > 0:
+        dig[k] = carac((n % 10) + 48);
+        n /= 10;
+        k += 1;
+    mientras k > 0:
+        k -= 1;
+        carac_em(dig[k]);
+
+publico funcion reg(r: ent64):
+    si r == 12:
+        texto_em("r12");
+    sino_si r == 13:
+        texto_em("r13");
+    sino_si r == 14:
+        texto_em("r14");
+    sino:
+        texto_em("r15");
+
+publico funcion pos() -> ent64:
+    retornar pos_asm;
+
+publico funcion poner_pos(p: ent64):
+    pos_asm = p;
+
+publico funcion datos() -> puntero carac:
+    retornar buf_asm;
+
+publico funcion cerrar_y_guardar(ruta: texto) -> ent64:
+    buf_asm[pos_asm] = '\0';
+    retornar archivo.escribelo(ruta, buf_asm);

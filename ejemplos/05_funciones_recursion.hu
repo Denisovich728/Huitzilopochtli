@@ -1,0 +1,14 @@
+# [SEMILLA] Ejemplo 05: Funciones y recursion
+codice<tenoch.consola>;
+
+funcion fibonacci(n: ent64) -> ent64:
+    si n <= 1:
+        retornar n;
+    retornar fibonacci(n - 1) + fibonacci(n - 2);
+
+funcion principal() -> ent64:
+    variable res: ent64 = fibonacci(10);
+    consola.escribir("fib(10) = ");
+    consola.escribir_ent(res);
+    consola.escribir("\n");
+    retornar 0;

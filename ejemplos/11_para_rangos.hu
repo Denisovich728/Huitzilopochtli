@@ -1,0 +1,19 @@
+# [V1] Ejemplo 11: Ciclo para con rangos exclusivo (..) e inclusivo (..=)
+codice<tenoch.consola>;
+
+funcion principal() -> ent32:
+    variable suma_excl: ent64 = 0;
+    variable suma_incl: ent64 = 0;
+
+    para i en 0..10:
+        suma_excl += i;
+
+    para j en 1..=10:
+        suma_incl += j;
+
+    consola.escribir("0..10 = ");
+    consola.escribir_ent(suma_excl);
+    consola.escribir(", 1..=10 = ");
+    consola.escribir_ent(suma_incl);
+    consola.escribir("\n");
+    retornar 0;

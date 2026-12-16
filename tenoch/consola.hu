@@ -1,0 +1,12 @@
+# Modulo estandar tenoch.consola (interfaz publica v1)
+# Nota: durante la etapa semilla estas funciones se enlazan directo al runtime
+# minimo de Linux (syscall) y Windows (kernel32.dll) bajo demanda (La Purga).
+
+publico externa funcion escribir(s: texto);
+publico externa funcion escribir_ent(n: ent64);
+publico externa funcion escribir_real(x: real64);
+publico externa funcion leer_ent() -> ent64;
+publico externa funcion leer_real() -> real64;
+publico externa funcion leer_linea() -> texto;
+publico externa funcion leer_carac() -> carac;
+publico externa funcion tecla_sin_espera() -> carac;

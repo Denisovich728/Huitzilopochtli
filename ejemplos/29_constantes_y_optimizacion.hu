@@ -1,0 +1,34 @@
+códice<tenoch.consola>;
+
+constante ANCHO: ent64 = 10;
+constante DOBLE: ent64 = 2;
+constante MOD: ent64 = 1000000007;
+
+función hoja(x: ent64) -> ent64:
+    retornar x * 3 + x * 5 + x * 9;
+
+función suma_rec(n: ent64) -> ent64:
+    si n <= 1:
+        retornar n;
+    retornar n + suma_rec(n - 1);
+
+función principal() -> ent64:
+    variable arr: ent64[ANCHO];
+    para i en 0..ANCHO:
+        arr[i] = (i * 4 + 7) % 10;
+    variable acc: ent64 = 0;
+    para i en 0..ANCHO:
+        acc += arr[i];
+    variable d: ent64 = hoja(2) / DOBLE;
+    variable s: ent64 = suma_rec(10);
+    variable m: ent64 = (acc * 1000 + d) % MOD;
+    consola.escribir("acc=");
+    consola.escribir_ent(acc);
+    consola.escribir(" d=");
+    consola.escribir_ent(d);
+    consola.escribir(" s=");
+    consola.escribir_ent(s);
+    consola.escribir(" m=");
+    consola.escribir_ent(m);
+    consola.escribir("\n");
+    retornar 0;

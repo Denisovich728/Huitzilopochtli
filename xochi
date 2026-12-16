@@ -1,0 +1,464 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+RAIZ="$(cd "$(dirname "$0")" && pwd)"
+LIB_KERNEL32="/usr/lib/wine/x86_64-windows/libkernel32.a"
+
+XOCHI_BIN="$RAIZ/xochiquetzal/xochiquetzal_bin"
+VER_ACTUAL_FILE="$RAIZ/xochiquetzal/versiones/ACTUAL"
+
+# Arranca Xochiquetzal desde el ASM archivado de su última versión estable
+asegurar_xochi() {
+    local fuente="$RAIZ/xochiquetzal/xochiquetzal.hu"
+    if [[ -x "$XOCHI_BIN" && ! "$fuente" -nt "$XOCHI_BIN" ]]; then
+        return 0
+    fi
+    if [[ ! -f "$VER_ACTUAL_FILE" ]]; then
+        echo "Error: falta $VER_ACTUAL_FILE para arrancar Xochiquetzal" >&2
+        exit 1
+    fi
+    local ver_actual
+    ver_actual="$(cat "$VER_ACTUAL_FILE")"
+    local bootstrap_asm="$RAIZ/xochiquetzal/versiones/$ver_actual/xochiquetzal_linux.asm"
+    if [[ ! -f "$bootstrap_asm" ]]; then
+        echo "Error: falta $bootstrap_asm" >&2
+        exit 1
+    fi
+    local d
+    d="$(mktemp -d /tmp/xochi_boot_XXXXXX)"
+    nasm -f elf64 "$bootstrap_asm" -o "$d/base.o"
+    ld -s "$d/base.o" -o "$d/base"
+    "$d/base" "$fuente" "$d/e1.asm" linux-x64
+    nasm -f elf64 "$d/e1.asm" -o "$d/e1.o"
+    ld -s "$d/e1.o" -o "$d/e1"
+    "$d/e1" "$fuente" "$d/e2.asm" linux-x64
+    nasm -f elf64 "$d/e2.asm" -o "$d/e2.o"
+    ld -s "$d/e2.o" -o "$XOCHI_BIN"
+    rm -rf "$d"
+}
+
+# generar_asm <entrada.hu> <salida.asm> <destino>
+generar_asm() {
+    asegurar_xochi
+    "$XOCHI_BIN" "$1" "$2" "$3" >&2
+}
+
+mostrar_ayuda() {
+    cat << 'EOF'
+xochi - CLI de Huitzilopochtli (compilador Xochiquetzal)
+
+Uso:
+  ./xochi compilemos <archivo.hu> [-o <salida>] [--destino=linux-x64|windows-x64]
+  ./xochi ejecutemos <archivo.hu> [--destino=linux-x64|windows-x64]
+  ./xochi chequemos <archivo.hu>
+  ./xochi ensamblemos <archivo.hu> [-o <salida.asm>] [--destino=linux-x64|windows-x64]
+  ./xochi auditemos <archivo.hu> [--destino=linux-x64|windows-x64]
+  ./xochi probemos
+  ./xochi comparemos <archivo.hu> <archivo.c>
+  ./xochi revisemos
+  ./xochi creemos <nombre_proyecto>
+  ./xochi limpiemos
+  ./xochi formateemos <archivo.hu>
+  ./xochi mostremos <archivo.hu>
+  ./xochi depuremos <archivo.hu> [-o <salida>] [--destino=...]
+  ./xochi gemelos <archivo.hu> [-o <prefijo>]
+  ./xochi observemos <archivo.hu> [--destino=...]
+  ./xochi empaquemos <archivo.hu> [-o <salida.hu>]
+EOF
+}
+
+parsear_args() {
+    ENTRADA=""
+    SALIDA=""
+    DESTINO="linux-x64"
+    VER_IR=0
+    EXTRA_LIBS=()
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            -o)
+                SALIDA="${2:-}"
+                shift 2
+                ;;
+            --destino=*)
+                DESTINO="${1#--destino=}"
+                shift
+                ;;
+            --ir|--ver-ir)
+                VER_IR=1
+                shift
+                ;;
+            -l*)
+                EXTRA_LIBS+=("$1")
+                shift
+                ;;
+            *)
+                if [[ -z "$ENTRADA" ]]; then
+                    ENTRADA="$1"
+                elif [[ -z "${ENTRADA2:-}" ]]; then
+                    ENTRADA2="$1"
+                fi
+                shift
+                ;;
+        esac
+    done
+}
+
+resolver_extra_libs() {
+    local src="$1"
+    local dest="$2"
+    if [[ ${#EXTRA_LIBS[@]} -eq 0 ]]; then
+        if grep -qE 'uxmal\.ventana' "$src"; then
+            if [[ "$dest" == "linux-x64" ]]; then
+                EXTRA_LIBS+=(-lX11 -lc)
+            elif [[ "$dest" == "windows-x64" ]]; then
+                EXTRA_LIBS+=(-luser32 -lgdi32)
+            fi
+        fi
+        if grep -qE 'uxmal\.wayland' "$src"; then
+            if [[ "$dest" == "linux-x64" ]]; then
+                if [[ " ${EXTRA_LIBS[*]} " != *" -lc "* ]]; then
+                    EXTRA_LIBS+=(-lc)
+                fi
+            fi
+        fi
+        if grep -qE 'chichen\.red' "$src"; then
+            if [[ "$dest" == "linux-x64" ]]; then
+                if [[ " ${EXTRA_LIBS[*]} " != *" -lc "* ]]; then
+                    EXTRA_LIBS+=(-lc)
+                fi
+            elif [[ "$dest" == "windows-x64" ]]; then
+                EXTRA_LIBS+=(-lws2_32)
+            fi
+        fi
+        if grep -qE 'chacmultun\.hilos' "$src"; then
+            if [[ "$dest" == "linux-x64" ]]; then
+                if [[ " ${EXTRA_LIBS[*]} " != *" -lc "* ]]; then
+                    EXTRA_LIBS+=(-lc)
+                fi
+            fi
+        fi
+    fi
+}
+
+compilar_binario() {
+    local src="$1"
+    local out="$2"
+    local dest="$3"
+    local tmp_dir
+    tmp_dir="$(mktemp -d /tmp/xochi_XXXXXX)"
+    local asm="$tmp_dir/prog.asm"
+
+    generar_asm "$src" "$asm" "$dest"
+    resolver_extra_libs "$src" "$dest"
+
+    if [[ "$dest" == "linux-x64" ]]; then
+        nasm -f elf64 "$asm" -o "$tmp_dir/prog.o"
+        if [[ ${#EXTRA_LIBS[@]} -gt 0 ]]; then
+            ld -s -dynamic-linker /lib64/ld-linux-x86-64.so.2 "$tmp_dir/prog.o" "${EXTRA_LIBS[@]}" -o "$out"
+        else
+            ld -s "$tmp_dir/prog.o" -o "$out"
+        fi
+    elif [[ "$dest" == "windows-x64" ]]; then
+        nasm -f win64 "$asm" -o "$tmp_dir/prog.obj"
+        local win_libs=("$LIB_KERNEL32")
+        for l in "${EXTRA_LIBS[@]}"; do
+            local lname="${l#-l}"
+            local wlib="/usr/lib/wine/x86_64-windows/lib${lname}.a"
+            if [[ -f "$wlib" ]]; then
+                win_libs+=("$wlib")
+            else
+                win_libs+=("$l")
+            fi
+        done
+        lld-link "$tmp_dir/prog.obj" \
+            /subsystem:console /entry:mainCRTStartup \
+            "${win_libs[@]}" \
+            /out:"$out"
+    else
+        echo "Error: destino no soportado '$dest' (usa linux-x64 o windows-x64)" >&2
+        rm -rf "$tmp_dir"
+        exit 1
+    fi
+    rm -rf "$tmp_dir"
+}
+
+SUBCMD="${1:-}"
+if [[ -z "$SUBCMD" ]]; then
+    mostrar_ayuda
+    exit 1
+fi
+shift
+
+case "$SUBCMD" in
+    compilemos)
+        parsear_args "$@"
+        [[ -n "$ENTRADA" ]] || { echo "Falta <archivo.hu>" >&2; exit 1; }
+        if [[ -z "$SALIDA" ]]; then
+            base="${ENTRADA%.hu}"
+            if [[ "$DESTINO" == "windows-x64" ]]; then
+                SALIDA="${base}.exe"
+            else
+                SALIDA="$base"
+            fi
+        fi
+        compilar_binario "$ENTRADA" "$SALIDA" "$DESTINO"
+        echo "Compilado: $SALIDA ($DESTINO)"
+        ;;
+
+    ejecutemos)
+        parsear_args "$@"
+        [[ -n "$ENTRADA" ]] || { echo "Falta <archivo.hu>" >&2; exit 1; }
+        tmp_bin="$(mktemp /tmp/xochi_run_XXXXXX)"
+        if [[ "$DESTINO" == "windows-x64" ]]; then
+            rm -f "$tmp_bin"
+            tmp_bin="${tmp_bin}.exe"
+        fi
+        compilar_binario "$ENTRADA" "$tmp_bin" "$DESTINO"
+        set +e
+        if [[ "$DESTINO" == "windows-x64" ]]; then
+            WINEDEBUG=-all wine "$tmp_bin"
+            rc=$?
+        else
+            "$tmp_bin"
+            rc=$?
+        fi
+        set -e
+        rm -f "$tmp_bin"
+        exit "$rc"
+        ;;
+
+    chequemos)
+        parsear_args "$@"
+        [[ -n "$ENTRADA" ]] || { echo "Falta <archivo.hu>" >&2; exit 1; }
+        tmp_asm="$(mktemp /tmp/xochi_chk_XXXXXX.asm)"
+        generar_asm "$ENTRADA" "$tmp_asm" "$DESTINO"
+        rm -f "$tmp_asm"
+        echo "OK: sintaxis y verificacion correctas ($ENTRADA)"
+        ;;
+
+    ensamblemos)
+        parsear_args "$@"
+        [[ -n "$ENTRADA" ]] || { echo "Falta <archivo.hu>" >&2; exit 1; }
+        if [[ -n "$SALIDA" ]]; then
+            generar_asm "$ENTRADA" "$SALIDA" "$DESTINO"
+            echo "ASM generado en: $SALIDA"
+        else
+            tmp_asm="$(mktemp /tmp/xochi_asm_XXXXXX.asm)"
+            generar_asm "$ENTRADA" "$tmp_asm" "$DESTINO"
+            cat "$tmp_asm"
+            rm -f "$tmp_asm"
+        fi
+        ;;
+
+    auditemos)
+        parsear_args "$@"
+        [[ -n "$ENTRADA" ]] || { echo "Falta <archivo.hu>" >&2; exit 1; }
+        tmp_dir="$(mktemp -d /tmp/xochi_aud_XXXXXX)"
+        tmp_asm="$tmp_dir/prog.asm"
+        tmp_bin="$tmp_dir/prog"
+        [[ "$DESTINO" == "windows-x64" ]] && tmp_bin="${tmp_bin}.exe"
+
+        generar_asm "$ENTRADA" "$tmp_asm" "$DESTINO"
+        resolver_extra_libs "$ENTRADA" "$DESTINO"
+        if [[ "$DESTINO" == "linux-x64" ]]; then
+            nasm -f elf64 "$tmp_asm" -o "$tmp_dir/prog.o"
+            if [[ ${#EXTRA_LIBS[@]} -gt 0 ]]; then
+                ld -s -dynamic-linker /lib64/ld-linux-x86-64.so.2 "$tmp_dir/prog.o" "${EXTRA_LIBS[@]}" -o "$tmp_bin"
+            else
+                ld -s "$tmp_dir/prog.o" -o "$tmp_bin"
+            fi
+        else
+            nasm -f win64 "$tmp_asm" -o "$tmp_dir/prog.obj"
+            local win_libs=("$LIB_KERNEL32")
+            for l in "${EXTRA_LIBS[@]}"; do
+                local lname="${l#-l}"
+                local wlib="/usr/lib/wine/x86_64-windows/lib${lname}.a"
+                if [[ -f "$wlib" ]]; then
+                    win_libs+=("$wlib")
+                else
+                    win_libs+=("$l")
+                fi
+            done
+            lld-link "$tmp_dir/prog.obj" /subsystem:console /entry:mainCRTStartup "${win_libs[@]}" /out:"$tmp_bin"
+        fi
+
+        echo "=== Auditoria Xochiquetzal ($ENTRADA -> $DESTINO) ==="
+        echo "Tamano binario final: $(wc -c < "$tmp_bin") bytes"
+        if [[ "$DESTINO" == "linux-x64" ]] && command -v size >/dev/null 2>&1; then
+            echo "--- Secciones (.o) ---"
+            size "$tmp_dir/prog.o"
+        fi
+        echo "--- Simbolos de funciones/runtime emitidos (La Purga) ---"
+        grep -E '^(hu_|rt_|_start|mainCRTStartup):' "$tmp_asm" || true
+        rm -rf "$tmp_dir"
+        ;;
+
+    probemos)
+        if [[ -n "${1:-}" ]]; then
+            ARCH_PRUEBA="$1"
+            [[ -f "$ARCH_PRUEBA" ]] || { echo "Error: no existe '$ARCH_PRUEBA'" >&2; exit 1; }
+            tmp_dir="$(mktemp -d /tmp/xochi_prob_XXXXXX)"
+            compilar_binario "$ARCH_PRUEBA" "$tmp_dir/prog_lin" "linux-x64"
+            compilar_binario "$ARCH_PRUEBA" "$tmp_dir/prog_win.exe" "windows-x64"
+            out_lin="$(timeout 5 "$tmp_dir/prog_lin")"
+            out_win="$(timeout 5 env WINEDEBUG=-all wine "$tmp_dir/prog_win.exe" | tr -d '\r')"
+            rm -rf "$tmp_dir"
+            if [[ "$out_lin" != "$out_win" ]]; then
+                echo "[FAIL] $ARCH_PRUEBA (Linux != Windows)"
+                echo "Linux:   $out_lin"
+                echo "Windows: $out_win"
+                exit 1
+            fi
+            echo "[PASS] $ARCH_PRUEBA -> $out_lin"
+        else
+            bash "$RAIZ/pruebas/probar_xochi.sh"
+        fi
+        ;;
+
+    comparemos)
+        ENTRADA2=""
+        parsear_args "$@"
+        [[ -n "$ENTRADA" && -n "$ENTRADA2" ]] || { echo "Uso: ./xochi comparemos <archivo.hu> <archivo.c>" >&2; exit 1; }
+        tmp_dir="$(mktemp -d /tmp/xochi_cmp_XXXXXX)"
+        asegurar_xochi
+        "$XOCHI_BIN" "$ENTRADA" "$tmp_dir/hu.asm"
+        nasm -f elf64 "$tmp_dir/hu.asm" -o "$tmp_dir/hu.o"
+        ld -s "$tmp_dir/hu.o" -o "$tmp_dir/hu_bin"
+        gcc -O2 -s "$ENTRADA2" -o "$tmp_dir/c_bin"
+
+        echo "=== Comparacion Xochiquetzal (optimizado) vs gcc -O2 ==="
+        echo "Tamano .hu: $(wc -c < "$tmp_dir/hu_bin") bytes"
+        echo "Tamano  .c: $(wc -c < "$tmp_dir/c_bin") bytes"
+        echo "--- Ejecucion y tiempo .hu ---"
+        time "$tmp_dir/hu_bin"
+        echo "--- Ejecucion y tiempo .c (gcc -O2) ---"
+        time "$tmp_dir/c_bin"
+        rm -rf "$tmp_dir"
+        ;;
+
+    revisemos)
+        echo "xochi 0.6 (Xochiquetzal)"
+        echo "Arquitectura: $(uname -m) | Sistema: $(uname -s)"
+        if [[ -r /proc/cpuinfo ]]; then
+            flags="$(grep -m1 '^flags' /proc/cpuinfo | cut -d: -f2)"
+            echo -n "Extensiones detectadas:"
+            for ext in sse2 popcnt avx2 fma avx512f; do
+                if grep -qw "$ext" <<< "$flags"; then
+                    echo -n " $ext"
+                fi
+            done
+            echo ""
+        fi
+        ;;
+
+    creemos)
+        PROY="${1:-}"
+        [[ -n "$PROY" ]] || { echo "Uso: ./xochi creemos <nombre_proyecto>" >&2; exit 1; }
+        mkdir -p "$PROY/docus" "$PROY/src" "$PROY/pruebas"
+        cat << 'EOP' > "$PROY/src/principal.hu"
+codice<tenoch.consola>;
+
+funcion principal() -> ent64:
+    consola.escribir("Proyecto Huitzilopochtli listo!\n");
+    retornar 0;
+EOP
+        echo "Proyecto creado en $PROY/ (src/principal.hu listo)."
+        ;;
+
+    limpiemos)
+        rm -rf /tmp/xochi_* /tmp/huitzi_test
+        echo "Temporales limpiados."
+        ;;
+
+    formateemos)
+        parsear_args "$@"
+        [[ -n "$ENTRADA" ]] || { echo "Falta <archivo.hu>" >&2; exit 1; }
+        python3 -c '
+import sys
+p = sys.argv[1]
+lines = open(p, encoding="utf-8").read().splitlines()
+out = [l.expandtabs(4).rstrip() for l in lines]
+open(p, "w", encoding="utf-8").write("\n".join(out) + "\n")
+' "$ENTRADA"
+        echo "Formateado: $ENTRADA"
+        ;;
+
+    mostremos)
+        parsear_args "$@"
+        [[ -n "$ENTRADA" ]] || { echo "Falta <archivo.hu>" >&2; exit 1; }
+        tmp_asm="$(mktemp /tmp/xochi_mos_XXXXXX.asm)"
+        generar_asm "$ENTRADA" "$tmp_asm" "$DESTINO"
+        echo "=== Dependencias y estructura de $ENTRADA ==="
+        echo "--- Modulos (codice) ---"
+        grep -E '^\s*codice<' "$ENTRADA" || echo "  (ninguno)"
+        echo "--- Funciones declaradas ---"
+        grep -E '^\s*(publico |exportar )?funcion ' "$ENTRADA" || echo "  (ninguna)"
+        echo "--- Simbolos sobrevivientes tras La Purga ---"
+        grep -E '^(hu_|rt_|_start|mainCRTStartup):' "$tmp_asm" || true
+        rm -f "$tmp_asm"
+        ;;
+
+    depuremos)
+        parsear_args "$@"
+        [[ -n "$ENTRADA" ]] || { echo "Falta <archivo.hu>" >&2; exit 1; }
+        if [[ -z "$SALIDA" ]]; then
+            base="${ENTRADA%.hu}_debug"
+            [[ "$DESTINO" == "windows-x64" ]] && SALIDA="${base}.exe" || SALIDA="$base"
+        fi
+        tmp_dir="$(mktemp -d /tmp/xochi_dbg_XXXXXX)"
+        generar_asm "$ENTRADA" "$tmp_dir/prog.asm" "$DESTINO"
+        if [[ "$DESTINO" == "linux-x64" ]]; then
+            nasm -f elf64 -g "$tmp_dir/prog.asm" -o "$tmp_dir/prog.o"
+            ld "$tmp_dir/prog.o" -o "$SALIDA"
+        else
+            nasm -f win64 "$tmp_dir/prog.asm" -o "$tmp_dir/prog.obj"
+            lld-link "$tmp_dir/prog.obj" /debug /subsystem:console /entry:mainCRTStartup "$LIB_KERNEL32" /out:"$SALIDA"
+        fi
+        rm -rf "$tmp_dir"
+        echo "Binario depuracion: $SALIDA ($DESTINO)"
+        ;;
+
+    gemelos)
+        parsear_args "$@"
+        [[ -n "$ENTRADA" ]] || { echo "Falta <archivo.hu>" >&2; exit 1; }
+        pref="${SALIDA:-${ENTRADA%.hu}}"
+        compilar_binario "$ENTRADA" "$pref" "linux-x64"
+        compilar_binario "$ENTRADA" "${pref}.exe" "windows-x64"
+        echo "Gemelos compilados:"
+        echo "  linux-x64:   $pref ($(wc -c < "$pref") bytes)"
+        echo "  windows-x64: ${pref}.exe ($(wc -c < "${pref}.exe") bytes)"
+        ;;
+
+    observemos)
+        parsear_args "$@"
+        [[ -n "$ENTRADA" ]] || { echo "Falta <archivo.hu>" >&2; exit 1; }
+        tmp_asm="$(mktemp /tmp/xochi_obs_XXXXXX.asm)"
+        if [[ "${VER_IR:-0}" == "1" ]]; then
+            asegurar_xochi
+            echo "=== Observando IR de $ENTRADA ($DESTINO) ==="
+            "$XOCHI_BIN" "$ENTRADA" "$tmp_asm" "$DESTINO" --ver-ir
+        else
+            generar_asm "$ENTRADA" "$tmp_asm" "$DESTINO"
+            echo "=== Observando $ENTRADA ($DESTINO) ==="
+            cat "$tmp_asm"
+        fi
+        rm -f "$tmp_asm"
+        ;;
+
+    empaquemos)
+        parsear_args "$@"
+        [[ -n "$ENTRADA" ]] || { echo "Falta <archivo.hu>" >&2; exit 1; }
+        tmp_asm="$(mktemp /tmp/xochi_emp_XXXXXX.asm)"
+        generar_asm "$ENTRADA" "$tmp_asm" "$DESTINO"
+        rm -f "$tmp_asm"
+        out_mod="${SALIDA:-${ENTRADA%.hu}.codice.hu}"
+        cp "$ENTRADA" "$out_mod"
+        echo "Modulo empaquetado y validado: $out_mod"
+        ;;
+
+    *)
+        echo "Subcomando desconocido: $SUBCMD" >&2
+        mostrar_ayuda
+        exit 1
+        ;;
+esac

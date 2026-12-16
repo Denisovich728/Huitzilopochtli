@@ -1,0 +1,19 @@
+# [SEMILLA] Ejemplo 08: Operaciones bit a bit y tipo carac (nat8)
+codice<tenoch.consola>;
+
+funcion es_mayuscula(c: carac) -> logico:
+    retornar c >= 'A' && c <= 'Z';
+
+funcion principal() -> ent64:
+    variable mascara: ent64 = 0b1010_0101;
+    variable desplazado: ent64 = (mascara << 2) & 0xFF;
+    variable invertido: ent64 = (~mascara) & 0xFF;
+    variable letra: carac = 'H';
+
+    si es_mayuscula(letra):
+        consola.escribir("Mayuscula detectada\n");
+
+    consola.escribir("desplazado = ");
+    consola.escribir_ent(desplazado ^ invertido);
+    consola.escribir("\n");
+    retornar 0;

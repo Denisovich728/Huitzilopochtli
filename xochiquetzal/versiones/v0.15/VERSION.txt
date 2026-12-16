@@ -1,0 +1,16 @@
+version: v0.15
+fecha: 2026-12-15T23:46:42-06:00
+nota: Xochiquetzal modular (caja negra) + chacmultun + Paynal
+tamanos:
+ 215279 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.15/xochiquetzal.hu
+ 948932 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.15/xochiquetzal_linux.asm
+1044354 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.15/xochiquetzal_windows.asm
+ 156704 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.15/xochiquetzal_linux
+ 172032 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.15/xochiquetzal_windows.exe
+2537301 total
+sha256:
+18db39a894196ef0aa9b35cd32d73fd7e3368b88800282e0ec6c9c3b2bb21258  xochiquetzal.hu
+92e34be2c0687acd03586646c7dcd53c77cabfecbcd1b0a21fcdf595997755db  xochiquetzal_linux.asm
+e16b465150d222de6b041bd1c5fdf198a3bb95f1fbd043593f80ae84d63f1943  xochiquetzal_windows.asm
+47446739579f31119ec9ce0dd27a231d228f3bb303f154f75f0cf931816b4a2f  xochiquetzal_linux
+90ca16eba292de7f48e7860674b9c779ef72926c7d4828fbb05de7c2837bfaf5  xochiquetzal_windows.exe

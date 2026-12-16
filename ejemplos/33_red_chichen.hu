@@ -1,0 +1,46 @@
+# Ejemplo 33: Prueba loopback TCP con el códice chichen.red
+
+codice<tenoch.consola>;
+codice<chichen.red>;
+
+funcion principal() -> ent64:
+    si !red.iniciar():
+        consola.escribir("Error al iniciar red\n");
+        retornar 1;
+
+    variable puerto: ent64 = 18421;
+    variable srv: ent64 = red.escuchar(puerto);
+    si srv < 0:
+        consola.escribir("Error al escuchar\n");
+        red.finalizar();
+        retornar 1;
+
+    variable cli: ent64 = red.conectar("127.0.0.1", puerto);
+    si cli < 0:
+        consola.escribir("Error al conectar\n");
+        red.cerrar(srv);
+        red.finalizar();
+        retornar 1;
+
+    variable acc: ent64 = red.aceptar(srv);
+    si acc < 0:
+        consola.escribir("Error al aceptar\n");
+        red.cerrar(cli);
+        red.cerrar(srv);
+        red.finalizar();
+        retornar 1;
+
+    red.enviar_texto(cli, "Hola desde Chichen!\n");
+
+    variable buf: carac[128];
+    variable n: ent64 = red.recibir(acc, dir(buf), 128);
+    si n > 0:
+        consola.escribir(dir(buf));
+    sino:
+        consola.escribir("Sin datos\n");
+
+    red.cerrar(acc);
+    red.cerrar(cli);
+    red.cerrar(srv);
+    red.finalizar();
+    retornar 0;

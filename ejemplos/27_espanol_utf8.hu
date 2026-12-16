@@ -1,0 +1,18 @@
+códice<tenoch.consola>;
+
+global número_base: ent64 = 2000;
+
+público función cálculo_rápido(año: ent64, niño: ent64) -> ent64:
+    variable lógico_ok: lógico = verdadero;
+    si lógico_ok:
+        retornar número_base + año + niño;
+    retornar 0;
+
+función principal() -> ent64:
+    variable año_actual: ent64 = 26;
+    variable niño_edad: ent64 = 7;
+    variable resultado: ent64 = cálculo_rápido(año_actual, niño_edad);
+    consola.escribir("Año ");
+    consola.escribir_ent(resultado);
+    consola.escribir(": cálculo rápido en español\n");
+    retornar 0;

@@ -1,0 +1,228 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Paynal — Gestor de paquetes y códices para Proyecto Huitzilopochtli
+# Descarga el compilador y los códices desde GitHub (rama main).
+
+RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="${HUITZI_REPO:-Denisovich728/Huizilopochtli}"
+RAMA="${HUITZI_RAMA:-main}"
+TARBALL_URL="https://github.com/${REPO}/archive/refs/heads/${RAMA}.tar.gz"
+
+PAQUETES_VALIDOS=("compilador" "tenoch" "uxmal" "chichen" "chacmultun" "ejemplos" "escritorio" "todos")
+
+mostrar_ayuda() {
+    cat <<EOF
+Paynal — Gestor de paquetes para Proyecto Huitzilopochtli
+Repositorio: https://github.com/${REPO} (rama: ${RAMA})
+
+Uso:
+  ./paynal instalar <paquete>     Instala o actualiza un paquete desde GitHub
+  ./paynal actualizar [paquete]   Actualiza un paquete o los ya instalados
+  ./paynal quitar <paquete>       Elimina un códice o ejemplos locales
+  ./paynal listar                 Lista paquetes disponibles y estado local
+  ./paynal ayuda                  Muestra esta ayuda
+
+Paquetes disponibles:
+  compilador   Compilador modular Xochiquetzal + CLI xochi
+  tenoch       Códice base (consola, sistema, archivo, mate, memoria)
+  uxmal        Códice GUI (Wayland nativo wl_shm, X11, Win32)
+  chichen      Códice de red (TCP POSIX/Winsock2, DNS y reloj)
+  chacmultun   Códice de multihilos y candados (pthread / Win32)
+  ejemplos     Colección numerada de ejemplos (01..41)
+  escritorio   Icono .hu en el sistema y resaltado de sintaxis para IDEs
+  todos        Instala todos los paquetes anteriores
+
+Variables opcionales:
+  HUITZI_REPO=usuario/repo   HUITZI_RAMA=main
+EOF
+}
+
+es_paquete_valido() {
+    local p="$1"
+    for v in "${PAQUETES_VALIDOS[@]}"; do
+        if [[ "$v" == "$p" ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+estado_local() {
+    local p="$1"
+    case "$p" in
+        compilador)
+            [[ -d "$RAIZ/xochiquetzal" && -f "$RAIZ/xochi" ]] && echo "instalado" || echo "no instalado"
+            ;;
+        tenoch|uxmal|chichen|chacmultun|ejemplos)
+            [[ -d "$RAIZ/$p" ]] && echo "instalado" || echo "no instalado"
+            ;;
+        escritorio)
+            [[ -d "$RAIZ/extras" && -f "$RAIZ/assets/logo.svg" ]] && echo "instalado" || echo "no instalado"
+            ;;
+        *)
+            echo "-"
+            ;;
+    esac
+}
+
+descargar_tarball() {
+    local dest_tar="$1"
+    command -v curl >/dev/null 2>&1 || { echo "Error: se requiere 'curl'." >&2; exit 1; }
+    command -v tar >/dev/null 2>&1 || { echo "Error: se requiere 'tar'." >&2; exit 1; }
+    echo "Descargando desde ${TARBALL_URL}..."
+    curl -fsSL "$TARBALL_URL" -o "$dest_tar"
+}
+
+aplicar_paquete() {
+    local src_root="$1"
+    local p="$2"
+    case "$p" in
+        compilador)
+            rm -rf "$RAIZ/xochiquetzal"
+            cp -r "$src_root/xochiquetzal" "$RAIZ/xochiquetzal"
+            cp "$src_root/xochi" "$RAIZ/xochi"
+            chmod +x "$RAIZ/xochi"
+            [[ -f "$RAIZ/xochiquetzal/guardar_version.sh" ]] && chmod +x "$RAIZ/xochiquetzal/guardar_version.sh"
+            echo "[OK] compilador instalado en $RAIZ/xochiquetzal y $RAIZ/xochi"
+            ;;
+        tenoch|uxmal|chichen|chacmultun|ejemplos)
+            if [[ ! -d "$src_root/$p" ]]; then
+                echo "Error: el paquete '$p' no existe en el repositorio remoto." >&2
+                exit 1
+            fi
+            rm -rf "$RAIZ/$p"
+            cp -r "$src_root/$p" "$RAIZ/$p"
+            echo "[OK] $p instalado en $RAIZ/$p"
+            ;;
+        escritorio)
+            rm -rf "$RAIZ/extras" "$RAIZ/assets"
+            cp -r "$src_root/extras" "$RAIZ/extras"
+            cp -r "$src_root/assets" "$RAIZ/assets"
+            chmod +x "$RAIZ/extras/sistema/instalar_escritorio.sh"
+            "$RAIZ/extras/sistema/instalar_escritorio.sh"
+            echo "[OK] escritorio (icono .hu y resaltado en IDEs) instalado"
+            ;;
+    esac
+}
+
+cmd_instalar() {
+    local pkg="${1:-}"
+    if [[ -z "$pkg" ]]; then
+        echo "Error: indica el paquete a instalar. Usa './paynal listar'." >&2
+        exit 1
+    fi
+    if ! es_paquete_valido "$pkg"; then
+        echo "Error: paquete desconocido '$pkg'. Usa './paynal listar'." >&2
+        exit 1
+    fi
+
+    local tmp_dir
+    tmp_dir="$(mktemp -d /tmp/paynal_XXXXXX)"
+    trap 'rm -rf "$tmp_dir"' RETURN
+
+    descargar_tarball "$tmp_dir/repo.tar.gz"
+    tar -xzf "$tmp_dir/repo.tar.gz" -C "$tmp_dir"
+    local src_root
+    src_root="$(find "$tmp_dir" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+    if [[ -z "$src_root" ]]; then
+        echo "Error: archivo descargado vacío o inválido." >&2
+        exit 1
+    fi
+
+    if [[ "$pkg" == "todos" ]]; then
+        for sub in compilador tenoch uxmal chichen chacmultun ejemplos; do
+            aplicar_paquete "$src_root" "$sub"
+        done
+    else
+        aplicar_paquete "$src_root" "$pkg"
+    fi
+}
+
+cmd_actualizar() {
+    local pkg="${1:-}"
+    if [[ -n "$pkg" ]]; then
+        cmd_instalar "$pkg"
+        return
+    fi
+
+    local instalados=()
+    for sub in compilador tenoch uxmal chichen chacmultun ejemplos; do
+        if [[ "$(estado_local "$sub")" == "instalado" ]]; then
+            instalados+=("$sub")
+        fi
+    done
+
+    if [[ ${#instalados[@]} -eq 0 ]]; then
+        echo "No hay paquetes instalados localmente. Usa './paynal instalar todos'."
+        exit 0
+    fi
+
+    local tmp_dir
+    tmp_dir="$(mktemp -d /tmp/paynal_XXXXXX)"
+    trap 'rm -rf "$tmp_dir"' RETURN
+
+    descargar_tarball "$tmp_dir/repo.tar.gz"
+    tar -xzf "$tmp_dir/repo.tar.gz" -C "$tmp_dir"
+    local src_root
+    src_root="$(find "$tmp_dir" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+    for sub in "${instalados[@]}"; do
+        aplicar_paquete "$src_root" "$sub"
+    done
+}
+
+cmd_quitar() {
+    local pkg="${1:-}"
+    case "$pkg" in
+        uxmal|chichen|chacmultun|ejemplos)
+            rm -rf "$RAIZ/$pkg"
+            echo "[OK] $pkg eliminado de $RAIZ/$pkg"
+            ;;
+        compilador|tenoch)
+            echo "Aviso: '$pkg' es parte del núcleo base; si deseas reinstalarlo usa './paynal instalar $pkg'." >&2
+            exit 1
+            ;;
+        *)
+            echo "Error: paquete desconocido o no removible '$pkg'." >&2
+            exit 1
+            ;;
+    esac
+}
+
+cmd_listar() {
+    echo "=== Paquetes de Proyecto Huitzilopochtli (${REPO}@${RAMA}) ==="
+    printf "%-14s %-15s %s\n" "PAQUETE" "ESTADO" "RUTA"
+    for sub in compilador tenoch uxmal chichen chacmultun ejemplos; do
+        local st
+        st="$(estado_local "$sub")"
+        local ruta="$RAIZ/$sub"
+        [[ "$sub" == "compilador" ]] && ruta="$RAIZ/xochiquetzal"
+        printf "%-14s %-15s %s\n" "$sub" "$st" "$ruta"
+    done
+}
+
+SUBCMD="${1:-ayuda}"
+shift || true
+
+case "$SUBCMD" in
+    instalar|install)
+        cmd_instalar "${1:-}"
+        ;;
+    actualizar|update)
+        cmd_actualizar "${1:-}"
+        ;;
+    quitar|remove|uninstall)
+        cmd_quitar "${1:-}"
+        ;;
+    listar|list)
+        cmd_listar
+        ;;
+    ayuda|help|-h|--help)
+        mostrar_ayuda
+        ;;
+    *)
+        echo "Subcomando no reconocido: $SUBCMD" >&2
+        mostrar_ayuda
+        exit 1
+        ;;
+esac

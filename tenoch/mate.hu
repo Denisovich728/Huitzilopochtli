@@ -1,0 +1,7 @@
+# Modulo estandar tenoch.mate (interfaz publica v1)
+
+publico externa funcion raizcuadrada(x: real64) -> real64;
+publico externa funcion leytlatoani(x: ent64) -> ent64;
+publico externa funcion potencia(base: real64, exp: ent64) -> real64;
+publico externa funcion minimo(a: ent64, b: ent64) -> ent64;
+publico externa funcion maximo(a: ent64, b: ent64) -> ent64;

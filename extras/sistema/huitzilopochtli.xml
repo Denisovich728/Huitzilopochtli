@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="text/x-huitzilopochtli">
+    <comment>Código fuente Huitzilopochtli</comment>
+    <comment xml:lang="es">Código fuente Huitzilopochtli</comment>
+    <comment xml:lang="en">Huitzilopochtli source code</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.hu"/>
+    <icon name="text-x-huitzilopochtli"/>
+  </mime-type>
+</mime-info>

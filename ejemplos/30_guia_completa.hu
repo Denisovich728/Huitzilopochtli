@@ -1,0 +1,73 @@
+# Guía completa de Huitzilopochtli (.hu)
+# Reúne: códices, constantes globales, UTF-8 (ñ y acentos), estructuras,
+# métodos ligados a tipos, ciclos para, reales, matemáticas, arenas y al_salir.
+# Inspecciona su ensamblador comentado con: ./xochi observemos ejemplos/30_guia_completa.hu
+
+códice<tenoch.consola>;
+códice<tenoch.mate>;
+códice<tenoch.memoria>;
+
+constante MAX_NOTAS: ent64 = 4;
+constante MIN_APROBATORIA: ent64 = 70;
+
+estructura Estudiante:
+    nombre: texto;
+    año: ent64;
+    promedio: real64;
+    aprobó: lógico;
+
+función (este: puntero Estudiante) evaluar(nota_final: real64):
+    este[0].promedio = nota_final;
+    si ent64(nota_final) >= MIN_APROBATORIA:
+        este[0].aprobó = verdadero;
+    sino:
+        este[0].aprobó = falso;
+
+función (este: puntero Estudiante) mostrar():
+    consola.escribir(este[0].nombre);
+    consola.escribir(" (");
+    consola.escribir_ent(este[0].año);
+    consola.escribir("): promedio=");
+    consola.escribir_real(este[0].promedio);
+    si este[0].aprobó:
+        consola.escribir(" [aprobado]\n");
+    sino:
+        consola.escribir(" [reprobado]\n");
+
+función principal() -> ent64:
+    # Arena temporal liberada automáticamente al salir de la función
+    variable arena_datos: puntero nat8 = memoria.creaarena(4096);
+    si arena_datos == nulo:
+        retornar 1;
+    al_salir memoria.terminaarena(arena_datos);
+
+    variable calificaciones: real64[MAX_NOTAS];
+    calificaciones[0] = 80.0;
+    calificaciones[1] = 90.0;
+    calificaciones[2] = 75.0;
+    calificaciones[3] = 95.0;
+
+    variable suma: real64 = 0.0;
+    variable mejor: ent64 = 0;
+    para i en 0..MAX_NOTAS:
+        suma += calificaciones[i];
+        mejor = mate.maximo(mejor, ent64(calificaciones[i]));
+
+    variable promedio: real64 = suma / real64(MAX_NOTAS);
+    variable bono: real64 = mate.raizcuadrada(real64(mejor - MIN_APROBATORIA));
+
+    variable alumno: Estudiante = Estudiante {
+        nombre: "Tonatiuh",
+        año: 2026,
+        promedio: 0.0,
+        aprobó: falso
+    };
+    alumno.evaluar(promedio);
+    alumno.mostrar();
+
+    consola.escribir("mejor=");
+    consola.escribir_ent(mejor);
+    consola.escribir(" bono=");
+    consola.escribir_real(bono);
+    consola.escribir("\n");
+    retornar 0;

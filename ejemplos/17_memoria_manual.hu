@@ -1,0 +1,21 @@
+# [V1] Ejemplo 17: Asignador manual propio (reservar / liberar) y al_salir
+codice<tenoch.consola>;
+codice<tenoch.memoria>;
+
+estructura Nodo:
+    valor: ent64;
+    siguiente: puntero Nodo;
+
+funcion principal() -> ent32:
+    variable cabeza: puntero Nodo = puntero Nodo(memoria.reservar(24));
+    si cabeza == nulo:
+        retornar 1;
+    al_salir memoria.liberar(puntero nat8(cabeza));
+
+    cabeza[0].valor = 777;
+    cabeza[0].siguiente = nulo;
+
+    consola.escribir("Nodo = ");
+    consola.escribir_ent(cabeza[0].valor);
+    consola.escribir("\n");
+    retornar 0;

@@ -1,0 +1,54 @@
+# Ejemplo 32: Ventana gráfica nativa con el códice uxmal
+# Compila y corre directo con: ./xochi ejecutemos ejemplos/32_ventana_uxmal.hu
+
+códice<tenoch.consola>;
+códice<tenoch.sistema>;
+códice<uxmal.ventana>;
+
+función principal() -> ent64:
+    si !ventana.abrir("Huitzilopochtli - Uxmal GUI", 640, 400):
+        consola.escribir("No se pudo abrir la ventana gráfica\n");
+        retornar 1;
+
+    variable fondo: ent64 = ventana.color(24, 24, 37);
+    variable barra: ent64 = ventana.color(49, 50, 68);
+    variable rojo: ent64 = ventana.color(243, 139, 168);
+    variable verde: ent64 = ventana.color(166, 227, 161);
+    variable azul: ent64 = ventana.color(137, 180, 250);
+    variable blanco: ent64 = ventana.color(205, 214, 244);
+
+    variable modo_prueba: texto = sistema.quees("UXMAL_TEST");
+    variable es_prueba: lógico = (modo_prueba[0] == '1');
+
+    variable pos_x: ent64 = 40;
+    variable vel_x: ent64 = 4;
+    variable cuadros: ent64 = 0;
+
+    mientras ventana.abierta():
+        variable t: ent64 = ventana.procesar_eventos();
+        si t == 27:
+            romper;
+
+        ventana.limpiar(fondo);
+        ventana.rectangulo(0, 0, 640, 44, barra);
+        ventana.texto_en(20, 27, "Hola desde Huitzilopochtli + Uxmal! (ESC para salir)", blanco);
+
+        ventana.rectangulo(40, 80, 140, 90, rojo);
+        ventana.rectangulo(220, 80, 140, 90, verde);
+        ventana.rectangulo(pos_x, 220, 80, 80, azul);
+        ventana.presentar();
+
+        pos_x += vel_x;
+        si pos_x >= 520 || pos_x <= 40:
+            vel_x = -vel_x;
+
+        cuadros += 1;
+        si es_prueba && cuadros >= 3:
+            romper;
+
+        sistema.dormir_ms(16);
+
+    ventana.cerrar();
+    si es_prueba:
+        consola.escribir("UXMAL_OK\n");
+    retornar 0;

@@ -1,0 +1,25 @@
+# Benchmark Fase 3: fibonacci(38) + ciclo de 100M iteraciones
+codice<tenoch.consola>;
+
+funcion fib(n: ent64) -> ent64:
+    si n <= 1:
+        retornar n;
+    retornar fib(n - 1) + fib(n - 2);
+
+funcion ciclo_pesado(limite: ent64) -> ent64:
+    variable i: ent64 = 0;
+    variable acc: ent64 = 1;
+    mientras i < limite:
+        acc = (acc * 3 + i) % 1000000007;
+        i += 1;
+    retornar acc;
+
+funcion principal() -> ent64:
+    variable f: ent64 = fib(38);
+    variable c: ent64 = ciclo_pesado(50000000);
+    consola.escribir("fib(38) = ");
+    consola.escribir_ent(f);
+    consola.escribir(", ciclo = ");
+    consola.escribir_ent(c);
+    consola.escribir("\n");
+    retornar 0;

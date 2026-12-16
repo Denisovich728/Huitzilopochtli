@@ -1,0 +1,21 @@
+# [V1] Ejemplo 16: Arena dinamica y al_salir en orden LIFO
+codice<tenoch.consola>;
+codice<tenoch.memoria>;
+
+funcion registrar_paso(msg: texto):
+    consola.escribir(msg);
+
+funcion principal() -> ent32:
+    variable temporal: puntero nat8 = memoria.creaarena(4096);
+    al_salir:
+        memoria.terminaarena(temporal);
+        registrar_paso("2. Arena liberada\n");
+    al_salir registrar_paso("1. Saliendo de principal\n");
+
+    variable buf: puntero nat8 = memoria.damebytes(temporal, 256);
+    si buf == nulo:
+        retornar 1;
+
+    buf[0] = 65;
+    consola.escribir("Dato en arena listo\n");
+    retornar 0;

@@ -1,0 +1,26 @@
+# [V1] Ejemplo 13: Metodos ligados a tipos (Estilo B) y estructura reordenada
+codice<tenoch.consola>;
+
+# El compilador reordena campos para minimizar relleno (padding) en RAM
+estructura Vector2D:
+    activo: logico;
+    x: ent64;
+    etiqueta: carac;
+    y: ent64;
+
+funcion (este: puntero Vector2D) mover(dx: ent64, dy: ent64):
+    este[0].x += dx;
+    este[0].y += dy;
+
+funcion (este: puntero Vector2D) magnitud_cuadrada() -> ent64:
+    retornar (este[0].x * este[0].x) + (este[0].y * este[0].y);
+
+funcion principal() -> ent32:
+    # Inicializacion posicional y por nombre
+    variable v: Vector2D = Vector2D { activo: verdadero, x: 3, etiqueta: 'V', y: 4 };
+    v.mover(2, 1);
+
+    consola.escribir("Magnitud^2 = ");
+    consola.escribir_ent(v.magnitud_cuadrada());
+    consola.escribir("\n");
+    retornar 0;

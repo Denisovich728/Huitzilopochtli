@@ -1,0 +1,19 @@
+# [SEMILLA] Ejemplo 09: Visibilidad publico/exportar y La Purga
+codice<tenoch.consola>;
+
+global SIN_USO: ent64 = 999;
+
+funcion privada_sin_uso() -> ent64:
+    retornar 1234;
+
+publico funcion util_publica(x: ent64) -> ent64:
+    retornar x * 2;
+
+exportar funcion api_estable(x: ent64) -> ent64:
+    retornar util_publica(x) + 1;
+
+funcion principal() -> ent64:
+    consola.escribir("api_estable(5) = ");
+    consola.escribir_ent(api_estable(5));
+    consola.escribir("\n");
+    retornar 0;

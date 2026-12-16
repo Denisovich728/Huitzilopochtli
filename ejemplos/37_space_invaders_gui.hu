@@ -1,0 +1,607 @@
+# Ejemplo 37: Space Invaders con interfaz gráfica nativa (uxmal.ventana)
+# Incluye doble búfer X11, estrellas con paralaje, escudos destructibles,
+# 3 tipos de aliens animados, OVNI misterioso y sistema de 128 partículas de explosión.
+# Ejecuta con: ./xochi ejecutemos ejemplos/37_space_invaders_gui.hu
+
+códice<tenoch.consola>;
+códice<tenoch.sistema>;
+códice<uxmal.ventana>;
+
+constante VENT_W: ent64 = 720;
+constante VENT_H: ent64 = 560;
+constante BARRA_H: ent64 = 40;
+constante ALIEN_FILAS: ent64 = 5;
+constante ALIEN_COLS: ent64 = 10;
+constante MAX_ALIENS: ent64 = 50;
+constante MAX_BALAS: ent64 = 4;
+constante MAX_BOMBAS: ent64 = 8;
+constante MAX_PART: ent64 = 128;
+constante MAX_ESTRELLAS: ent64 = 30;
+constante ESCUDO_CELDAS: ent64 = 128;
+
+# Estrellas de fondo
+global est_x: ent64[30];
+global est_y: ent64[30];
+global est_v: ent64[30];
+
+# Jugador
+global nave_x: real64 = 340.0;
+global nave_vx: real64 = 0.0;
+global vidas: ent64 = 3;
+global invuln_frames: ent64 = 0;
+global disparo_cd: ent64 = 0;
+
+# Balas del jugador
+global bala_act: lógico[4];
+global bala_x: ent64[4];
+global bala_y: ent64[4];
+
+# Bombas enemigas
+global bomba_act: lógico[8];
+global bomba_x: ent64[8];
+global bomba_y: ent64[8];
+
+# Escudos destructibles (4 escudos de 8x4 bloques de 7x7 px)
+global esc_vivo: lógico[128];
+
+# Formación alienígena (5 filas x 10 cols)
+global alien_vivo: lógico[50];
+global alien_x: ent64 = 80;
+global alien_y: ent64 = 86;
+global alien_dir: ent64 = 1;
+global alien_frame: ent64 = 0;
+global alien_tick: ent64 = 0;
+global aliens_vivos: ent64 = 50;
+
+# OVNI misterioso
+global ufo_act: lógico = falso;
+global ufo_x: ent64 = 0;
+global ufo_dir: ent64 = 1;
+global ufo_timer: ent64 = 320;
+
+# Sistema de partículas de explosión (128 ranuras)
+global part_vida: ent64[128];
+global part_max: ent64[128];
+global part_x: real64[128];
+global part_y: real64[128];
+global part_vx: real64[128];
+global part_vy: real64[128];
+global part_col: ent64[128];
+
+# Onda expansiva
+global onda_vida: ent64 = 0;
+global onda_x: ent64 = 0;
+global onda_y: ent64 = 0;
+global onda_r: ent64 = 0;
+global onda_col: ent64 = 0;
+
+# Marcador y estado
+global puntos: ent64 = 0;
+global record: ent64 = 0;
+global oleada: ent64 = 1;
+global perdido: lógico = falso;
+global pausado: lógico = falso;
+global semilla: ent64 = 135792468;
+
+función azar(limite: ent64) -> ent64:
+    semilla = (semilla * 1103515245 + 12345) & 0x7FFFFFFF;
+    retornar (semilla / 16) % limite;
+
+función iniciar_estrellas():
+    para i en 0..MAX_ESTRELLAS:
+        est_x[i] = azar(VENT_W);
+        est_y[i] = BARRA_H + azar(VENT_H - BARRA_H);
+        est_v[i] = 1 + (i % 3);
+
+función iniciar_escudos():
+    para s en 0..4:
+        para r en 0..4:
+            para c en 0..8:
+                variable idx: ent64 = s * 32 + r * 8 + c;
+                # Forma de arco en la parte inferior central
+                si r == 3 && (c == 3 || c == 4):
+                    esc_vivo[idx] = falso;
+                sino_si r == 0 && (c == 0 || c == 7):
+                    esc_vivo[idx] = falso;
+                sino:
+                    esc_vivo[idx] = verdadero;
+
+función iniciar_oleada():
+    para i en 0..MAX_ALIENS:
+        alien_vivo[i] = verdadero;
+    aliens_vivos = MAX_ALIENS;
+    alien_x = 76;
+    alien_y = 84;
+    alien_dir = 1;
+    alien_frame = 0;
+    alien_tick = 0;
+    para i en 0..MAX_BALAS:
+        bala_act[i] = falso;
+    para i en 0..MAX_BOMBAS:
+        bomba_act[i] = falso;
+    ufo_act = falso;
+    ufo_timer = 280;
+
+función reiniciar():
+    nave_x = 340.0;
+    nave_vx = 0.0;
+    vidas = 3;
+    invuln_frames = 0;
+    disparo_cd = 0;
+    puntos = 0;
+    oleada = 1;
+    perdido = falso;
+    pausado = falso;
+    onda_vida = 0;
+    para i en 0..MAX_PART:
+        part_vida[i] = 0;
+    iniciar_escudos();
+    iniciar_oleada();
+
+función explotar(cx: ent64, cy: ent64, cantidad: ent64, col_base: ent64, con_onda: lógico):
+    variable creadas: ent64 = 0;
+    para i en 0..MAX_PART:
+        si part_vida[i] <= 0:
+            variable ang_x: ent64 = azar(201) - 100;
+            variable ang_y: ent64 = azar(201) - 100;
+            variable imp: real64 = 0.045 + real64(azar(50)) / 1000.0;
+            part_x[i] = real64(cx);
+            part_y[i] = real64(cy);
+            part_vx[i] = real64(ang_x) * imp;
+            part_vy[i] = real64(ang_y) * imp - 0.6;
+            part_max[i] = 16 + azar(18);
+            part_vida[i] = part_max[i];
+            part_col[i] = col_base;
+            creadas += 1;
+            si creadas >= cantidad:
+                romper;
+    si con_onda:
+        onda_vida = 12;
+        onda_x = cx;
+        onda_y = cy;
+        onda_r = 6;
+        onda_col = col_base;
+
+función actualizar_particulas():
+    para i en 0..MAX_PART:
+        si part_vida[i] > 0:
+            part_x[i] += part_vx[i];
+            part_y[i] += part_vy[i];
+            part_vx[i] *= 0.94;
+            part_vy[i] = part_vy[i] * 0.94 + 0.14;
+            part_vida[i] -= 1;
+    si onda_vida > 0:
+        onda_r += 3;
+        onda_vida -= 1;
+
+función escribir_txt(buf: puntero carac, pos: ent64, s: texto) -> ent64:
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        buf[pos] = s[i];
+        pos += 1;
+        i += 1;
+    retornar pos;
+
+función escribir_num(buf: puntero carac, pos: ent64, n: ent64) -> ent64:
+    si n == 0:
+        buf[pos] = '0';
+        retornar pos + 1;
+    variable tmp: carac[24];
+    variable k: ent64 = 0;
+    variable v: ent64 = n;
+    mientras v > 0:
+        tmp[k] = carac(48 + (v % 10));
+        k += 1;
+        v /= 10;
+    mientras k > 0:
+        k -= 1;
+        buf[pos] = tmp[k];
+        pos += 1;
+    retornar pos;
+
+función armar_hud(buf: puntero carac):
+    variable p: ent64 = 0;
+    p = escribir_txt(buf, p, "Puntos: ");
+    p = escribir_num(buf, p, puntos);
+    p = escribir_txt(buf, p, "  Record: ");
+    p = escribir_num(buf, p, record);
+    p = escribir_txt(buf, p, "  Oleada: ");
+    p = escribir_num(buf, p, oleada);
+    p = escribir_txt(buf, p, "  Vidas: ");
+    p = escribir_num(buf, p, vidas);
+    p = escribir_txt(buf, p, "  | A/D Espacio P R ESC");
+    buf[p] = '\0';
+
+función color_alien(fila: ent64) -> ent64:
+    si fila == 0:
+        retornar ventana.color(243, 139, 168);
+    sino_si fila <= 2:
+        retornar ventana.color(137, 220, 235);
+    retornar ventana.color(166, 227, 161);
+
+función dibujar_alien(ax: ent64, ay: ent64, fila: ent64, col: ent64):
+    variable oscuro: ent64 = ventana.color(17, 17, 27);
+    si fila == 0:
+        # Calamar (fila superior)
+        ventana.rectangulo(ax + 10, ay, 12, 4, col);
+        ventana.rectangulo(ax + 6, ay + 4, 20, 6, col);
+        ventana.rectangulo(ax + 2, ay + 10, 28, 6, col);
+        ventana.rectangulo(ax + 8, ay + 10, 4, 4, oscuro);
+        ventana.rectangulo(ax + 20, ay + 10, 4, 4, oscuro);
+        si alien_frame == 0:
+            ventana.rectangulo(ax + 4, ay + 16, 4, 6, col);
+            ventana.rectangulo(ax + 14, ay + 16, 4, 6, col);
+            ventana.rectangulo(ax + 24, ay + 16, 4, 6, col);
+        sino:
+            ventana.rectangulo(ax + 2, ay + 16, 4, 6, col);
+            ventana.rectangulo(ax + 10, ay + 16, 4, 6, col);
+            ventana.rectangulo(ax + 18, ay + 16, 4, 6, col);
+            ventana.rectangulo(ax + 26, ay + 16, 4, 6, col);
+    sino_si fila <= 2:
+        # Cangrejo (filas medias)
+        ventana.rectangulo(ax + 6, ay, 4, 4, col);
+        ventana.rectangulo(ax + 22, ay, 4, 4, col);
+        ventana.rectangulo(ax + 4, ay + 4, 24, 12, col);
+        ventana.rectangulo(ax + 8, ay + 8, 4, 4, oscuro);
+        ventana.rectangulo(ax + 20, ay + 8, 4, 4, oscuro);
+        si alien_frame == 0:
+            ventana.rectangulo(ax, ay + 6, 4, 10, col);
+            ventana.rectangulo(ax + 28, ay + 6, 4, 10, col);
+            ventana.rectangulo(ax + 6, ay + 16, 6, 6, col);
+            ventana.rectangulo(ax + 20, ay + 16, 6, 6, col);
+        sino:
+            ventana.rectangulo(ax, ay + 2, 4, 10, col);
+            ventana.rectangulo(ax + 28, ay + 2, 4, 10, col);
+            ventana.rectangulo(ax + 10, ay + 16, 4, 6, col);
+            ventana.rectangulo(ax + 18, ay + 16, 4, 6, col);
+    sino:
+        # Pulpo (filas inferiores)
+        ventana.rectangulo(ax + 8, ay, 16, 4, col);
+        ventana.rectangulo(ax + 2, ay + 4, 28, 12, col);
+        ventana.rectangulo(ax + 8, ay + 8, 5, 4, oscuro);
+        ventana.rectangulo(ax + 19, ay + 8, 5, 4, oscuro);
+        si alien_frame == 0:
+            ventana.rectangulo(ax + 2, ay + 16, 6, 6, col);
+            ventana.rectangulo(ax + 13, ay + 16, 6, 6, col);
+            ventana.rectangulo(ax + 24, ay + 16, 6, 6, col);
+        sino:
+            ventana.rectangulo(ax + 6, ay + 16, 6, 6, col);
+            ventana.rectangulo(ax + 20, ay + 16, 6, 6, col);
+
+función impactar_escudo(bx: ent64, by: ent64, bw: ent64, bh: ent64) -> lógico:
+    para s en 0..4:
+        variable sx0: ent64 = 96 + s * 156;
+        variable sy0: ent64 = 434;
+        para r en 0..4:
+            para c en 0..8:
+                variable idx: ent64 = s * 32 + r * 8 + c;
+                si esc_vivo[idx]:
+                    variable cx: ent64 = sx0 + c * 7;
+                    variable cy: ent64 = sy0 + r * 7;
+                    si bx + bw > cx && bx < cx + 7 && by + bh > cy && by < cy + 7:
+                        esc_vivo[idx] = falso;
+                        explotar(cx + 3, cy + 3, 5, ventana.color(166, 227, 161), falso);
+                        retornar verdadero;
+    retornar falso;
+
+función actualizar():
+    # Estrellas
+    para i en 0..MAX_ESTRELLAS:
+        est_y[i] += est_v[i];
+        si est_y[i] >= VENT_H:
+            est_y[i] = BARRA_H;
+            est_x[i] = azar(VENT_W);
+
+    actualizar_particulas();
+
+    si perdido || pausado:
+        retornar;
+
+    # Nave
+    nave_x += nave_vx;
+    nave_vx *= 0.80;
+    si nave_x < 16.0:
+        nave_x = 16.0;
+        nave_vx = 0.0;
+    si nave_x > real64(VENT_W - 56):
+        nave_x = real64(VENT_W - 56);
+        nave_vx = 0.0;
+
+    si disparo_cd > 0:
+        disparo_cd -= 1;
+    si invuln_frames > 0:
+        invuln_frames -= 1;
+
+    # OVNI misterioso
+    si ufo_act:
+        ufo_x += ufo_dir * 3;
+        si ufo_x < -60 || ufo_x > VENT_W + 20:
+            ufo_act = falso;
+    sino:
+        ufo_timer -= 1;
+        si ufo_timer <= 0:
+            ufo_act = verdadero;
+            si azar(2) == 0:
+                ufo_x = -48;
+                ufo_dir = 1;
+            sino:
+                ufo_x = VENT_W + 10;
+                ufo_dir = -1;
+            ufo_timer = 450 + azar(300);
+
+    # Balas del jugador
+    para i en 0..MAX_BALAS:
+        si bala_act[i]:
+            bala_y[i] -= 10;
+            si bala_y[i] < BARRA_H:
+                bala_act[i] = falso;
+            sino_si impactar_escudo(bala_x[i], bala_y[i], 4, 12):
+                bala_act[i] = falso;
+            sino_si ufo_act && bala_x[i] + 4 > ufo_x && bala_x[i] < ufo_x + 44 && bala_y[i] < 72 && bala_y[i] + 12 > 50:
+                ufo_act = falso;
+                bala_act[i] = falso;
+                puntos += 100;
+                si puntos > record:
+                    record = puntos;
+                explotar(ufo_x + 22, 60, 28, ventana.color(249, 226, 175), verdadero);
+            sino:
+                para f en 0..ALIEN_FILAS:
+                    si !bala_act[i]:
+                        romper;
+                    para c en 0..ALIEN_COLS:
+                        variable aidx: ent64 = f * ALIEN_COLS + c;
+                        si alien_vivo[aidx]:
+                            variable ax: ent64 = alien_x + c * 48;
+                            variable ay: ent64 = alien_y + f * 34;
+                            si bala_x[i] + 4 > ax && bala_x[i] < ax + 32 && bala_y[i] < ay + 22 && bala_y[i] + 12 > ay:
+                                alien_vivo[aidx] = falso;
+                                bala_act[i] = falso;
+                                aliens_vivos -= 1;
+                                variable pts: ent64 = 10;
+                                si f == 0:
+                                    pts = 30;
+                                sino_si f <= 2:
+                                    pts = 20;
+                                puntos += pts;
+                                si puntos > record:
+                                    record = puntos;
+                                explotar(ax + 16, ay + 11, 18, color_alien(f), verdadero);
+                                romper;
+
+    # Siguiente oleada si todos los aliens fueron destruidos
+    si aliens_vivos <= 0:
+        oleada += 1;
+        iniciar_oleada();
+        retornar;
+
+    # Movimiento de formación alienígena (más rápido conforme quedan menos)
+    alien_tick += 1;
+    variable paso_frames: ent64 = 3 + (aliens_vivos / 3) - (oleada - 1);
+    si paso_frames < 2:
+        paso_frames = 2;
+
+    si alien_tick >= paso_frames:
+        alien_tick = 0;
+        alien_frame = 1 - alien_frame;
+
+        variable min_x: ent64 = 9999;
+        variable max_x: ent64 = -9999;
+        variable max_y: ent64 = 0;
+        para f en 0..ALIEN_FILAS:
+            para c en 0..ALIEN_COLS:
+                si alien_vivo[f * ALIEN_COLS + c]:
+                    variable ax: ent64 = alien_x + c * 48;
+                    variable ay: ent64 = alien_y + f * 34;
+                    si ax < min_x:
+                        min_x = ax;
+                    si ax + 32 > max_x:
+                        max_x = ax + 32;
+                    si ay + 22 > max_y:
+                        max_y = ay + 22;
+
+        variable paso_x: ent64 = 8 * alien_dir;
+        si (alien_dir > 0 && max_x + paso_x >= VENT_W - 18) || (alien_dir < 0 && min_x + paso_x <= 18):
+            alien_dir = -alien_dir;
+            alien_y += 14;
+        sino:
+            alien_x += paso_x;
+
+        si max_y >= 492:
+            vidas = 0;
+            perdido = verdadero;
+            explotar(ent64(nave_x) + 20, 508, 32, ventana.color(243, 139, 168), verdadero);
+            retornar;
+
+        # Disparo enemigo aleatorio desde la fila inferior viva de una columna
+        variable prob: ent64 = 18 - oleada * 2;
+        si prob < 6:
+            prob = 6;
+        si azar(prob) == 0:
+            variable col_r: ent64 = azar(ALIEN_COLS);
+            variable f_baja: ent64 = 4;
+            mientras f_baja >= 0:
+                si alien_vivo[f_baja * ALIEN_COLS + col_r]:
+                    para b en 0..MAX_BOMBAS:
+                        si !bomba_act[b]:
+                            bomba_act[b] = verdadero;
+                            bomba_x[b] = alien_x + col_r * 48 + 14;
+                            bomba_y[b] = alien_y + f_baja * 34 + 22;
+                            romper;
+                    romper;
+                f_baja -= 1;
+
+    # Bombas enemigas
+    variable nx: ent64 = ent64(nave_x);
+    para b en 0..MAX_BOMBAS:
+        si bomba_act[b]:
+            bomba_y[b] += 5;
+            si bomba_y[b] >= VENT_H - 8:
+                bomba_act[b] = falso;
+            sino_si impactar_escudo(bomba_x[b], bomba_y[b], 4, 10):
+                bomba_act[b] = falso;
+            sino_si invuln_frames == 0 && bomba_x[b] + 4 > nx && bomba_x[b] < nx + 40 && bomba_y[b] + 10 > 498 && bomba_y[b] < 518:
+                bomba_act[b] = falso;
+                vidas -= 1;
+                invuln_frames = 75;
+                explotar(nx + 20, 508, 28, ventana.color(250, 179, 135), verdadero);
+                si vidas <= 0:
+                    perdido = verdadero;
+
+función dibujar():
+    variable fondo: ent64 = ventana.color(14, 14, 24);
+    variable barra: ent64 = ventana.color(38, 40, 58);
+    variable blanco: ent64 = ventana.color(205, 214, 244);
+    variable estrella_c: ent64 = ventana.color(88, 91, 112);
+    variable escudo_c: ent64 = ventana.color(166, 227, 161);
+    variable nave_c: ent64 = ventana.color(137, 180, 250);
+    variable laser_c: ent64 = ventana.color(249, 226, 175);
+    variable bomba_c: ent64 = ventana.color(250, 179, 135);
+    variable ufo_c: ent64 = ventana.color(243, 139, 168);
+    variable piso_c: ent64 = ventana.color(69, 71, 90);
+    variable aviso: ent64 = ventana.color(249, 226, 175);
+
+    ventana.limpiar(fondo);
+
+    # Estrellas
+    para i en 0..MAX_ESTRELLAS:
+        ventana.rectangulo(est_x[i], est_y[i], est_v[i], est_v[i], estrella_c);
+
+    # Barra HUD
+    ventana.rectangulo(0, 0, VENT_W, BARRA_H, barra);
+    variable hud: carac[128];
+    armar_hud(dir(hud));
+    ventana.texto_en(14, 25, dir(hud), blanco);
+
+    # Escudos
+    para s en 0..4:
+        variable sx0: ent64 = 96 + s * 156;
+        variable sy0: ent64 = 434;
+        para r en 0..4:
+            para c en 0..8:
+                si esc_vivo[s * 32 + r * 8 + c]:
+                    ventana.rectangulo(sx0 + c * 7, sy0 + r * 7, 6, 6, escudo_c);
+
+    # OVNI
+    si ufo_act:
+        ventana.rectangulo(ufo_x + 12, 50, 20, 6, laser_c);
+        ventana.rectangulo(ufo_x + 4, 56, 36, 8, ufo_c);
+        ventana.rectangulo(ufo_x, 64, 44, 5, ufo_c);
+
+    # Aliens
+    para f en 0..ALIEN_FILAS:
+        variable col_a: ent64 = color_alien(f);
+        para c en 0..ALIEN_COLS:
+            si alien_vivo[f * ALIEN_COLS + c]:
+                dibujar_alien(alien_x + c * 48, alien_y + f * 34, f, col_a);
+
+    # Balas y bombas
+    para i en 0..MAX_BALAS:
+        si bala_act[i]:
+            ventana.rectangulo(bala_x[i], bala_y[i], 4, 12, laser_c);
+    para b en 0..MAX_BOMBAS:
+        si bomba_act[b]:
+            ventana.rectangulo(bomba_x[b], bomba_y[b], 4, 10, bomba_c);
+
+    # Nave del jugador (parpadea si está invulnerable)
+    si !perdido && (invuln_frames == 0 || ((invuln_frames / 4) & 1) == 0):
+        variable nx: ent64 = ent64(nave_x);
+        ventana.rectangulo(nx + 18, 494, 4, 8, laser_c);
+        ventana.rectangulo(nx + 12, 502, 16, 6, nave_c);
+        ventana.rectangulo(nx, 508, 40, 10, nave_c);
+
+    # Onda expansiva
+    si onda_vida > 0:
+        variable oc: ent64 = onda_col;
+        si onda_vida > 8:
+            oc = blanco;
+        ventana.rectangulo(onda_x - onda_r, onda_y - onda_r, onda_r * 2, 2, oc);
+        ventana.rectangulo(onda_x - onda_r, onda_y + onda_r, onda_r * 2, 2, oc);
+        ventana.rectangulo(onda_x - onda_r, onda_y - onda_r, 2, onda_r * 2, oc);
+        ventana.rectangulo(onda_x + onda_r, onda_y - onda_r, 2, onda_r * 2, oc);
+
+    # Partículas de explosión con transición de color y tamaño
+    para i en 0..MAX_PART:
+        si part_vida[i] > 0:
+            variable ratio: ent64 = (part_vida[i] * 100) / part_max[i];
+            variable pc: ent64 = part_col[i];
+            variable tam: ent64 = 3;
+            si ratio > 70:
+                pc = blanco;
+                tam = 6;
+            sino_si ratio > 40:
+                pc = laser_c;
+                tam = 5;
+            sino_si ratio <= 20:
+                tam = 2;
+            ventana.rectangulo(ent64(part_x[i]), ent64(part_y[i]), tam, tam, pc);
+
+    # Línea de suelo
+    ventana.rectangulo(12, 530, VENT_W - 24, 2, piso_c);
+
+    si pausado && !perdido:
+        ventana.rectangulo(VENT_W / 2 - 125, VENT_H / 2 - 24, 250, 48, barra);
+        ventana.texto_en(VENT_W / 2 - 92, VENT_H / 2 + 5, "PAUSA - P para seguir", aviso);
+
+    si perdido:
+        ventana.rectangulo(VENT_W / 2 - 150, VENT_H / 2 - 32, 300, 64, barra);
+        ventana.texto_en(VENT_W / 2 - 42, VENT_H / 2 - 4, "GAME OVER", ufo_c);
+        ventana.texto_en(VENT_W / 2 - 115, VENT_H / 2 + 20, "Presiona R para reiniciar", blanco);
+
+    ventana.presentar();
+
+función disparar():
+    si disparo_cd > 0:
+        retornar;
+    para i en 0..MAX_BALAS:
+        si !bala_act[i]:
+            bala_act[i] = verdadero;
+            bala_x[i] = ent64(nave_x) + 18;
+            bala_y[i] = 486;
+            disparo_cd = 11;
+            retornar;
+
+función principal() -> ent64:
+    si !ventana.abrir("Huitzilopochtli - Space Invaders (Uxmal)", VENT_W, VENT_H):
+        consola.escribir("No se pudo abrir la ventana gráfica\n");
+        retornar 1;
+
+    variable modo_prueba: texto = sistema.quees("UXMAL_TEST");
+    variable es_prueba: lógico = (modo_prueba[0] == '1');
+
+    iniciar_estrellas();
+    reiniciar();
+    si es_prueba:
+        explotar(360, 260, 24, ventana.color(243, 139, 168), verdadero);
+
+    variable cuadros: ent64 = 0;
+
+    mientras ventana.abierta():
+        variable t: ent64 = ventana.procesar_eventos();
+        si t == 27:
+            romper;
+        sino_si t == 112 || t == 80:
+            si !perdido:
+                pausado = !pausado;
+        sino_si t == 114 || t == 82:
+            reiniciar();
+        sino_si !perdido && !pausado:
+            si t == 97 || t == 65 || t == 65361:
+                nave_vx = -6.5;
+            sino_si t == 100 || t == 68 || t == 65363:
+                nave_vx = 6.5;
+            sino_si t == 32 || t == 119 || t == 87 || t == 65362:
+                disparar();
+
+        actualizar();
+        dibujar();
+
+        cuadros += 1;
+        si es_prueba && cuadros >= 5:
+            romper;
+
+        sistema.dormir_ms(16);
+
+    ventana.cerrar();
+    si es_prueba:
+        consola.escribir("INVADERS_GUI_OK\n");
+    retornar 0;

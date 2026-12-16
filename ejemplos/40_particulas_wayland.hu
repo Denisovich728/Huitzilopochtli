@@ -1,0 +1,269 @@
+# Ejemplo 40: Estrés de partículas en Wayland nativo (uxmal.wayland + wl_shm)
+# Cero X11 / XWayland / libwayland-client: solo libc y framebuffer directo en RAM.
+# Ejecuta con: ./xochi ejecutemos ejemplos/40_particulas_wayland.hu
+
+códice<tenoch.consola>;
+códice<tenoch.sistema>;
+códice<uxmal.wayland>;
+códice<chichen.red>;
+
+constante VENT_W: ent64 = 900;
+constante VENT_H: ent64 = 600;
+constante BARRA_H: ent64 = 52;
+constante MAX_PART: ent64 = 20000;
+
+global px: real64[20000];
+global py: real64[20000];
+global vx: real64[20000];
+global vy: real64[20000];
+global pcol: ent64[20000];
+global ptam: ent64[20000];
+
+global n_part: ent64 = 0;
+global con_gravedad: lógico = falso;
+global fps_actual: ent64 = 60;
+global ms_cuadro: ent64 = 0;
+global semilla: ent64 = 77712345;
+
+función azar(limite: ent64) -> ent64:
+    semilla = (semilla * 1103515245 + 12345) & 0x7FFFFFFF;
+    retornar (semilla / 16) % limite;
+
+función color_paleta(idx: ent64) -> ent64:
+    segun idx:
+        caso 0:
+            retornar wayland.color(243, 139, 168);
+        caso 1:
+            retornar wayland.color(166, 227, 161);
+        caso 2:
+            retornar wayland.color(137, 180, 250);
+        caso 3:
+            retornar wayland.color(249, 226, 175);
+        caso 4:
+            retornar wayland.color(203, 166, 247);
+        caso 5:
+            retornar wayland.color(137, 220, 235);
+        defecto:
+            retornar wayland.color(250, 179, 135);
+
+función agregar_particulas(cantidad: ent64, ox: ent64, oy: ent64):
+    variable vw: ent64 = wayland.ancho();
+    variable vh: ent64 = wayland.alto();
+    para k en 0..cantidad:
+        si n_part >= MAX_PART:
+            retornar;
+        variable rx: real64 = real64(ox);
+        variable ry: real64 = real64(oy);
+        si ox < 0:
+            rx = real64(20 + azar(vw - 40));
+            ry = real64(BARRA_H + 20 + azar(vh - BARRA_H - 40));
+        variable ang_vx: ent64 = azar(140) - 70;
+        variable ang_vy: ent64 = azar(140) - 70;
+        si ang_vx == 0:
+            ang_vx = 18;
+        si ang_vy == 0:
+            ang_vy = -18;
+        px[n_part] = rx;
+        py[n_part] = ry;
+        vx[n_part] = real64(ang_vx) / 12.0;
+        vy[n_part] = real64(ang_vy) / 12.0;
+        pcol[n_part] = color_paleta(azar(7));
+        ptam[n_part] = 3 + azar(4);
+        n_part += 1;
+
+función quitar_particulas(cantidad: ent64):
+    n_part -= cantidad;
+    si n_part < 0:
+        n_part = 0;
+
+función en_boton(mx: ent64, my: ent64, bx: ent64, by: ent64, bw: ent64, bh: ent64) -> lógico:
+    retornar mx >= bx && mx <= bx + bw && my >= by && my <= by + bh;
+
+función escribir_txt(buf: puntero carac, pos: ent64, s: texto) -> ent64:
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        buf[pos] = s[i];
+        pos += 1;
+        i += 1;
+    retornar pos;
+
+función escribir_num(buf: puntero carac, pos: ent64, n: ent64) -> ent64:
+    si n == 0:
+        buf[pos] = '0';
+        retornar pos + 1;
+    variable tmp: carac[24];
+    variable k: ent64 = 0;
+    variable v: ent64 = n;
+    mientras v > 0:
+        tmp[k] = carac(48 + (v % 10));
+        k += 1;
+        v /= 10;
+    mientras k > 0:
+        k -= 1;
+        buf[pos] = tmp[k];
+        pos += 1;
+    retornar pos;
+
+función armar_info(buf: puntero carac):
+    variable p: ent64 = 0;
+    p = escribir_txt(buf, p, "WL N:");
+    p = escribir_num(buf, p, n_part);
+    p = escribir_txt(buf, p, " | FPS:");
+    p = escribir_num(buf, p, fps_actual);
+    p = escribir_txt(buf, p, " | ");
+    p = escribir_num(buf, p, ms_cuadro);
+    p = escribir_txt(buf, p, "ms | F11:FULL");
+    buf[p] = '\0';
+
+función dibujar_boton(bx: ent64, by: ent64, bw: ent64, bh: ent64, col_fondo: ent64, col_borde: ent64, etiqueta: texto, col_txt: ent64):
+    wayland.rectangulo(bx, by, bw, bh, col_borde);
+    wayland.rectangulo(bx + 1, by + 1, bw - 2, bh - 2, col_fondo);
+    wayland.texto_en(bx + 10, by + 22, etiqueta, col_txt);
+
+función actualizar():
+    variable vw: real64 = real64(wayland.ancho());
+    variable vh: real64 = real64(wayland.alto());
+    variable top_y: real64 = real64(BARRA_H);
+
+    para i en 0..n_part:
+        si con_gravedad:
+            vy[i] += 0.18;
+        px[i] += vx[i];
+        py[i] += vy[i];
+
+        variable tam: real64 = real64(ptam[i]);
+        si px[i] < 0.0:
+            px[i] = 0.0;
+            vx[i] = -vx[i];
+        sino_si px[i] + tam > vw:
+            px[i] = vw - tam;
+            vx[i] = -vx[i];
+
+        si py[i] < top_y:
+            py[i] = top_y;
+            vy[i] = -vy[i];
+        sino_si py[i] + tam > vh:
+            py[i] = vh - tam;
+            si con_gravedad:
+                vy[i] = -vy[i] * 0.92;
+            sino:
+                vy[i] = -vy[i];
+
+función dibujar():
+    variable vw: ent64 = wayland.ancho();
+    variable fondo: ent64 = wayland.color(14, 14, 24);
+    variable barra: ent64 = wayland.color(36, 38, 54);
+    variable btn_f: ent64 = wayland.color(56, 58, 80);
+    variable btn_act: ent64 = wayland.color(64, 130, 95);
+    variable btn_b: ent64 = wayland.color(137, 180, 250);
+    variable blanco: ent64 = wayland.color(205, 214, 244);
+    variable aviso: ent64 = wayland.color(249, 226, 175);
+
+    wayland.limpiar(fondo);
+
+    para i en 0..n_part:
+        variable tam: ent64 = ptam[i];
+        wayland.rectangulo(ent64(px[i]), ent64(py[i]), tam, tam, pcol[i]);
+
+    wayland.rectangulo(0, 0, vw, BARRA_H, barra);
+    dibujar_boton(12,  10, 56, 32, btn_f, btn_b, "+50", blanco);
+    dibujar_boton(76,  10, 62, 32, btn_f, btn_b, "+100", blanco);
+    dibujar_boton(146, 10, 62, 32, btn_f, btn_b, "+500", blanco);
+    dibujar_boton(216, 10, 62, 32, btn_f, btn_b, "-100", blanco);
+    si con_gravedad:
+        dibujar_boton(286, 10, 58, 32, btn_act, btn_b, "GRAV", blanco);
+    sino:
+        dibujar_boton(286, 10, 58, 32, btn_f, btn_b, "GRAV", blanco);
+    dibujar_boton(352, 10, 66, 32, btn_f, btn_b, "RESET", blanco);
+    si wayland.es_pantalla_completa():
+        dibujar_boton(426, 10, 56, 32, btn_act, btn_b, "FULL", blanco);
+    sino:
+        dibujar_boton(426, 10, 56, 32, btn_f, btn_b, "FULL", blanco);
+
+    variable info: carac[128];
+    armar_info(dir(info));
+    wayland.texto_en(494, 32, dir(info), aviso);
+
+    wayland.presentar();
+
+función principal() -> ent64:
+    si !wayland.abrir("Huitzilopochtli - Wayland Nativo (wl_shm)", VENT_W, VENT_H):
+        consola.escribir("No se pudo conectar al compositor Wayland err=");
+        consola.escribir_ent(wayland.tecla());
+        consola.escribir("\n");
+        retornar 1;
+
+    variable modo_prueba: texto = sistema.quees("UXMAL_TEST");
+    variable es_prueba: lógico = (modo_prueba[0] == '1');
+
+    agregar_particulas(500, -1, -1);
+
+    variable t_fps: ent64 = red.ahora_ms();
+    variable frames_fps: ent64 = 0;
+    variable cuadros: ent64 = 0;
+
+    mientras wayland.abierta():
+        variable t_ini: ent64 = red.ahora_ms();
+        variable t: ent64 = wayland.procesar_eventos();
+        si t == 27:
+            romper;
+        sino_si t == 49:
+            agregar_particulas(50, -1, -1);
+        sino_si t == 50 || t == 32:
+            agregar_particulas(100, -1, -1);
+        sino_si t == 51:
+            agregar_particulas(500, -1, -1);
+        sino_si t == 45:
+            quitar_particulas(100);
+        sino_si t == 103 || t == 71:
+            con_gravedad = !con_gravedad;
+        sino_si t == 114 || t == 82:
+            n_part = 0;
+            agregar_particulas(100, -1, -1);
+        sino_si t == 65480 || t == 102 || t == 70:
+            wayland.alternar_pantalla_completa();
+
+        si wayland.clic() == 1:
+            variable mx: ent64 = wayland.raton_x();
+            variable my: ent64 = wayland.raton_y();
+            si en_boton(mx, my, 12, 10, 56, 32):
+                agregar_particulas(50, -1, -1);
+            sino_si en_boton(mx, my, 76, 10, 62, 32):
+                agregar_particulas(100, -1, -1);
+            sino_si en_boton(mx, my, 146, 10, 62, 32):
+                agregar_particulas(500, -1, -1);
+            sino_si en_boton(mx, my, 216, 10, 62, 32):
+                quitar_particulas(100);
+            sino_si en_boton(mx, my, 286, 10, 58, 32):
+                con_gravedad = !con_gravedad;
+            sino_si en_boton(mx, my, 352, 10, 66, 32):
+                n_part = 0;
+                agregar_particulas(100, -1, -1);
+            sino_si en_boton(mx, my, 426, 10, 56, 32):
+                wayland.alternar_pantalla_completa();
+            sino_si my > BARRA_H:
+                agregar_particulas(100, mx, my);
+
+        actualizar();
+        dibujar();
+
+        variable t_fin: ent64 = red.ahora_ms();
+        ms_cuadro = t_fin - t_ini;
+
+        frames_fps += 1;
+        variable dt_fps: ent64 = t_fin - t_fps;
+        si dt_fps >= 500:
+            fps_actual = (frames_fps * 1000) / dt_fps;
+            frames_fps = 0;
+            t_fps = t_fin;
+
+        cuadros += 1;
+        si es_prueba && cuadros >= 5:
+            romper;
+
+        sistema.dormir_ms(4);
+
+    wayland.cerrar();
+    si es_prueba:
+        consola.escribir("WAYLAND_OK\n");
+    retornar 0;

@@ -1,0 +1,16 @@
+version: v0.11
+fecha: 2026-12-15T01:12:28-06:00
+nota: Hasta 12 parámetros (SysV/Win64), FFI (externa funcion) y módulos propios
+tamanos:
+ 206293 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.11/xochiquetzal.hu
+ 883271 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.11/xochiquetzal_linux.asm
+ 970416 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.11/xochiquetzal_windows.asm
+ 145008 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.11/xochiquetzal_linux
+ 160768 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.11/xochiquetzal_windows.exe
+2365756 total
+sha256:
+f76f34ea1c898577bcb7927b7a68f70bdc63ab85beb0c4058b9244d05a5a8091  xochiquetzal.hu
+c4384a912ce6a93c2ef4739e7cea9b3f227b7982eaffc515662c21904edee7a1  xochiquetzal_linux.asm
+1565bbb95aa7b05d9933d88d55df2ded834e9aa4485c1f004b5ca01b6d6ce997  xochiquetzal_windows.asm
+19f1d7c9ed984ccebbd51c50f1649beb207c6f9cb444e50af951bafdb7e3a742  xochiquetzal_linux
+1eaec208cf55eec18dcabd2e9e197abcb14e962501e769b06dbddf9d955f4229  xochiquetzal_windows.exe

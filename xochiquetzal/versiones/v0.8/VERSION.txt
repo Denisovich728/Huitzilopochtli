@@ -1,0 +1,16 @@
+version: v0.8
+fecha: 2026-12-15T00:36:38-06:00
+nota: Constantes globales y optimizaciones de registros, prólogo, división y llamadas
+tamanos:
+ 180102 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.8/xochiquetzal.hu
+ 653720 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.8/xochiquetzal_linux.asm
+ 717239 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.8/xochiquetzal_windows.asm
+ 131928 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.8/xochiquetzal_linux
+ 142848 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.8/xochiquetzal_windows.exe
+1825837 total
+sha256:
+4985486240f5e63dc8e8eb869e67e4efa4422ae7fafbb978fe9b67e6951afec4  xochiquetzal.hu
+c0fdb52b586b71cc5cad374b9b38955158cdf33e03850e55ac562200d4956041  xochiquetzal_linux.asm
+68218a949eb1421ffabe017cc12f0ed4ab63a477e7684f925d6b3adda33620f8  xochiquetzal_windows.asm
+e21e9c78f1a70dd3bf419e079047cb8761fb4a5d9f1a9d9fc51ea6f443baa234  xochiquetzal_linux
+490b2f7d8b1408625b0bc2f603e14487b0f49f008e659f12b11f0e96470745e4  xochiquetzal_windows.exe

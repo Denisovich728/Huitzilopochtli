@@ -1,0 +1,21 @@
+Proyecto Huitzilopochtli
+Copyright 2026 Felipe Denis
+
+Este producto incluye software original desarrollado por Felipe Denis:
+- Lenguaje de programación Huitzilopochtli (archivos .hu y especificación).
+- Compilador autocompilado Xochiquetzal y herramienta CLI xochi.
+- Códices estándar tenoch, uxmal, chichen y módulos asociados.
+- Logotipo vectorial oficial de Proyecto Huitzilopochtli (assets/logo.svg).
+
+Licenciado bajo Apache License, Version 2.0 (ver archivo LICENSE).
+
+Aviso de marcas y denominaciones:
+Los nombres "Proyecto Huitzilopochtli", "Huitzilopochtli" y "Xochiquetzal",
+así como el logotipo oficial del proyecto, identifican la distribución original
+del autor. Su uso en obras derivadas debe limitarse a describir el origen del
+software conforme a la Sección 6 de la Licencia Apache 2.0, sin implicar aval
+ni autoría sobre versiones modificadas.
+
+En toda redistribución del código fuente o binarios derivados debe conservarse
+este archivo NOTICE y declararse de forma visible cualquier modificación
+realizada sobre los archivos originales.

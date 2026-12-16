@@ -1,0 +1,27 @@
+# [SEMILLA] Ejemplo 06: Punteros, dir(), desreferencia p[0] y arreglos fijos
+codice<tenoch.consola>;
+
+funcion intercambiar(a: puntero ent64, b: puntero ent64):
+    variable tmp: ent64 = a[0];
+    a[0] = b[0];
+    b[0] = tmp;
+
+funcion principal() -> ent64:
+    variable x: ent64 = 10;
+    variable y: ent64 = 42;
+    variable p: puntero ent64 = nulo;
+
+    p = dir(x);
+    si p != nulo:
+        intercambiar(p, dir(y));
+
+    variable tabla: ent64[4];
+    tabla[0] = x;
+    tabla[1] = y;
+    tabla[2] = x + y;
+    tabla[3] = 0;
+
+    consola.escribir("tabla[2] = ");
+    consola.escribir_ent(tabla[2]);
+    consola.escribir("\n");
+    retornar 0;

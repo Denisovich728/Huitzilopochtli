@@ -1,0 +1,193 @@
+# Códice chichen.red — Red TCP nativa para Linux (POSIX sockets / libc)
+
+externa funcion socket(dom: ent64, tipo: ent64, proto: ent64) -> ent64;
+externa funcion setsockopt(fd: ent64, nivel: ent64, opt: ent64, val: puntero ent32, lon: ent64) -> ent64;
+externa funcion bind(fd: ent64, addr: puntero nat8, lon: ent64) -> ent64;
+externa funcion listen(fd: ent64, backlog: ent64) -> ent64;
+externa funcion accept(fd: ent64, addr: puntero nat8, lon: puntero ent32) -> ent64;
+externa funcion connect(fd: ent64, addr: puntero nat8, lon: ent64) -> ent64;
+externa funcion send(sock: ent64, buf: texto, lon: ent64, flags: ent64) -> ent64;
+externa funcion recv(sock: ent64, buf: puntero carac, lon: ent64, flags: ent64) -> ent64;
+externa funcion close(fd: ent64) -> ent64;
+externa funcion getaddrinfo(node: texto, service: texto, hints: puntero ent32, res: puntero ent64) -> ent64;
+externa funcion freeaddrinfo(res: ent64);
+externa funcion memcpy(dst: puntero nat8, src: ent64, n: ent64) -> ent64;
+externa funcion clock_gettime(clk_id: ent64, ts: puntero ent64) -> ent64;
+
+funcion c_int(v: ent64) -> ent64:
+    variable r: ent32 = ent32(v);
+    retornar r;
+
+funcion lon_texto_red(s: texto) -> ent64:
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        i += 1;
+    retornar i;
+
+funcion llenar_sockaddr(sa: puntero nat8, ip: texto, puerto: ent64) -> logico:
+    si puerto < 0 || puerto > 65535:
+        retornar falso;
+    para i en 0..16:
+        sa[i] = 0;
+    # AF_INET = 2 (little-endian 16-bit), sin_port (big-endian 16-bit)
+    sa[0] = 2;
+    sa[1] = 0;
+    sa[2] = nat8((puerto >> 8) & 255);
+    sa[3] = nat8(puerto & 255);
+    si ip == nulo:
+        retornar verdadero;
+    variable oct: ent64 = 0;
+    variable val: ent64 = 0;
+    variable hay_dig: logico = falso;
+    variable idx: ent64 = 0;
+    mientras ip[idx] != '\0':
+        variable c: carac = ip[idx];
+        si c >= '0' && c <= '9':
+            val = val * 10 + (ent64(c) - 48);
+            si val > 255:
+                retornar falso;
+            hay_dig = verdadero;
+        sino_si c == '.':
+            si !hay_dig || oct >= 3:
+                retornar falso;
+            sa[4 + oct] = nat8(val);
+            oct += 1;
+            val = 0;
+            hay_dig = falso;
+        sino:
+            retornar falso;
+        idx += 1;
+    si !hay_dig || oct != 3:
+        retornar falso;
+    sa[7] = nat8(val);
+    retornar verdadero;
+
+publico funcion iniciar() -> logico:
+    retornar verdadero;
+
+publico funcion finalizar():
+    retornar;
+
+publico funcion escuchar(puerto: ent64) -> ent64:
+    variable sa: nat8[16];
+    si !llenar_sockaddr(dir(sa), nulo, puerto):
+        retornar -1;
+    # AF_INET = 2, SOCK_STREAM = 1, IPPROTO_TCP = 0
+    variable fd: ent64 = c_int(socket(2, 1, 0));
+    si fd < 0:
+        retornar -1;
+    # SOL_SOCKET = 1, SO_REUSEADDR = 2
+    variable opt: ent32 = 1;
+    setsockopt(fd, 1, 2, dir(opt), 4);
+    si c_int(bind(fd, dir(sa), 16)) < 0:
+        close(fd);
+        retornar -1;
+    si c_int(listen(fd, 16)) < 0:
+        close(fd);
+        retornar -1;
+    retornar fd;
+
+publico funcion aceptar(servidor: ent64) -> ent64:
+    retornar c_int(accept(servidor, nulo, nulo));
+
+publico funcion conectar(ip: texto, puerto: ent64) -> ent64:
+    si ip == nulo:
+        retornar -1;
+    variable sa: nat8[16];
+    si !llenar_sockaddr(dir(sa), ip, puerto):
+        retornar -1;
+    variable fd: ent64 = c_int(socket(2, 1, 0));
+    si fd < 0:
+        retornar -1;
+    si c_int(connect(fd, dir(sa), 16)) < 0:
+        close(fd);
+        retornar -1;
+    retornar fd;
+
+publico funcion enviar(sock: ent64, datos: texto, lon: ent64) -> ent64:
+    si sock < 0 || datos == nulo || lon < 0:
+        retornar -1;
+    retornar send(sock, datos, lon, 0);
+
+publico funcion enviar_texto(sock: ent64, s: texto) -> ent64:
+    si s == nulo:
+        retornar -1;
+    retornar enviar(sock, s, lon_texto_red(s));
+
+publico funcion recibir(sock: ent64, buf: puntero carac, max_bytes: ent64) -> ent64:
+    si sock < 0 || buf == nulo:
+        retornar -1;
+    si max_bytes <= 0:
+        retornar 0;
+    variable n: ent64 = recv(sock, buf, max_bytes - 1, 0);
+    si n >= 0:
+        buf[n] = '\0';
+    retornar n;
+
+publico funcion cerrar(sock: ent64):
+    si sock >= 0:
+        close(sock);
+
+funcion escribir_octeto(buf: puntero carac, pos: ent64, val: ent64) -> ent64:
+    si val >= 100:
+        buf[pos] = carac(48 + (val / 100));
+        pos += 1;
+        buf[pos] = carac(48 + ((val / 10) % 10));
+        pos += 1;
+        buf[pos] = carac(48 + (val % 10));
+        pos += 1;
+    sino_si val >= 10:
+        buf[pos] = carac(48 + (val / 10));
+        pos += 1;
+        buf[pos] = carac(48 + (val % 10));
+        pos += 1;
+    sino:
+        buf[pos] = carac(48 + val);
+        pos += 1;
+    retornar pos;
+
+publico funcion ahora_ms() -> ent64:
+    variable ts: ent64[2];
+    ts[0] = 0;
+    ts[1] = 0;
+    clock_gettime(1, dir(ts));
+    retornar ts[0] * 1000 + ts[1] / 1000000;
+
+publico funcion resolver(host: texto, ip_out: puntero carac) -> logico:
+    si host == nulo || ip_out == nulo:
+        retornar falso;
+    variable hints: ent32[12];
+    para i en 0..12:
+        hints[i] = 0;
+    # ai_family = AF_INET (2), ai_socktype = SOCK_STREAM (1)
+    hints[1] = 2;
+    hints[2] = 1;
+    variable res: ent64 = 0;
+    si c_int(getaddrinfo(host, nulo, dir(hints), dir(res))) != 0 || res == 0:
+        retornar falso;
+    variable ptr_bytes: nat8[8];
+    memcpy(dir(ptr_bytes), res + 24, 8);
+    variable ai_addr_val: ent64 = 0;
+    variable shift: ent64 = 0;
+    para i en 0..8:
+        ai_addr_val = ai_addr_val | (ent64(ptr_bytes[i]) << shift);
+        shift += 8;
+    si ai_addr_val == 0:
+        freeaddrinfo(res);
+        retornar falso;
+    variable sa: nat8[16];
+    memcpy(dir(sa), ai_addr_val, 16);
+    freeaddrinfo(res);
+    variable pos: ent64 = 0;
+    pos = escribir_octeto(ip_out, pos, ent64(sa[4]));
+    ip_out[pos] = '.';
+    pos += 1;
+    pos = escribir_octeto(ip_out, pos, ent64(sa[5]));
+    ip_out[pos] = '.';
+    pos += 1;
+    pos = escribir_octeto(ip_out, pos, ent64(sa[6]));
+    ip_out[pos] = '.';
+    pos += 1;
+    pos = escribir_octeto(ip_out, pos, ent64(sa[7]));
+    ip_out[pos] = '\0';
+    retornar verdadero;

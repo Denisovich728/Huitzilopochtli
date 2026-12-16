@@ -1,0 +1,26 @@
+# [V1] Ejemplo 20: Mini herramienta de archivos con codigos de error
+codice<tenoch.archivo>;
+codice<tenoch.consola>;
+codice<tenoch.memoria>;
+codice<tenoch.texto>;
+
+funcion principal() -> ent32:
+    variable ruta: texto = "prueba_temporal.txt";
+    variable contenido: texto = "Huitzilopochtli v1\n";
+
+    variable err: ent32 = archivo.escribir_todo(ruta, contenido, texto.longitud(contenido));
+    si err != 0:
+        consola.escribir("Error al escribir archivo\n");
+        retornar err;
+
+    arena a(4096);
+    al_salir memoria.liberar_arena(dir(a));
+
+    variable leido: texto = archivo.leer_todo(ruta, dir(a), dir(err));
+    si err != 0 || leido == nulo:
+        consola.escribir("Error al leer archivo\n");
+        retornar err;
+
+    consola.escribir("Contenido leido: ");
+    consola.escribir(leido);
+    retornar 0;

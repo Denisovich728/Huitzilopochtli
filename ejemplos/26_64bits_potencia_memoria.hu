@@ -1,0 +1,29 @@
+# Ejemplo 26: cuentas en 64 bits, potencia y memoria dinamica
+codice<tenoch.consola>;
+codice<tenoch.mate>;
+codice<tenoch.memoria>;
+
+funcion principal() -> ent64:
+    variable a: ent32 = 2000000000;
+    consola.escribir("a + a = ");
+    consola.escribir_ent(a + a);              # 64 bits: no se desborda
+    variable corto: ent32 = a + a;            # al guardar en 32 bits si se recorta
+    consola.escribir(", en ent32 = ");
+    consola.escribir_ent(corto);
+
+    consola.escribir(", 2^40 = ");
+    consola.escribir_ent(mate.potencia(2, 40));
+    consola.escribir(", raiz con potencia = ");
+    consola.escribir_real(mate.potencia(2.0, 0.5));
+
+    variable datos: puntero ent64 = memoria.damebloque(100 * 8);
+    al_salir memoria.adiosbloque(datos);
+    para i en 0..100:
+        datos[i] = i * i;
+    variable suma: ent64 = 0;
+    para i en 0..100:
+        suma += datos[i];
+    consola.escribir(", suma = ");
+    consola.escribir_ent(suma);
+    consola.escribir("\n");
+    retornar 0;

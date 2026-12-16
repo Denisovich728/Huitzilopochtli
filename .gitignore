@@ -1,0 +1,21 @@
+# Artefactos de compilación y temporales
+*.o
+*.obj
+*.exe
+*.out
+*.tmp
+/tmp/
+
+# Ensambladores generados fuera de versiones archivadas y semilla
+*.asm
+!xochiquetzal/versiones/**/*.asm
+!archivo/semilla/**/*.asm
+
+# Binario local reconstruido de Xochiquetzal
+xochiquetzal/xochiquetzal
+xochiquetzal/xochiquetzal.exe
+
+# Respaldos y duplicados locales
+Proyecto_Huitzilopochtli_completo.zip
+Proyecto Huitzilopochtli/
+Logo.jpeg

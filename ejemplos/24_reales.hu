@@ -1,0 +1,43 @@
+# Ejemplo 24: punto flotante real64 nativo (SSE2)
+codice<tenoch.consola>;
+
+global PI: real64 = 3.141592653589793;
+
+funcion area_circulo(radio: real64) -> real64:
+    retornar PI * radio * radio;
+
+funcion promedio(suma: real64, n: ent64) -> real64:
+    retornar suma / real64(n);
+
+funcion mostrar(x: real64):
+    consola.escribir_real(x);
+    consola.escribir(" ");
+
+funcion principal() -> ent64:
+    mostrar(area_circulo(2.5));             # 19.634954
+
+    variable datos: real64[4];
+    variable i: ent64 = 0;
+    variable suma: real64 = 0;
+    mientras i < 4:
+        datos[i] = real64(i) * 1.5;
+        suma += datos[i];
+        i += 1;
+    mostrar(suma);                          # 9.0
+    mostrar(promedio(suma, 4));             # 2.25
+
+    variable x: real64 = 10;
+    x -= 0.5;
+    x *= 2;
+    x /= 4;
+    mostrar(x);                             # 4.75
+    mostrar(-x);                            # -4.75
+    consola.escribir_ent(ent64(x));         # 4
+    consola.escribir(" ");
+    mostrar(1.5e13);                        # 1.5e+13
+    mostrar(1.0 / 0.0);                     # inf
+
+    si x > 4 && x < 5:
+        consola.escribir("rango");
+    consola.escribir("\n");
+    retornar 0;
