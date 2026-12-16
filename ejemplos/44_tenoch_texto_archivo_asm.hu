@@ -1,0 +1,33 @@
+# Ejemplo 44: tenoch.texto, archivo.verificalo/borralo y asm en linea
+codice<tenoch.consola>;
+codice<tenoch.texto>;
+codice<tenoch.archivo>;
+
+funcion principal() -> ent64:
+    variable s: texto = "Proyecto Huitzilopochtli";
+    consola.escribir("Longitud: ");
+    consola.escribir_ent(texto.cuentaletra(s));
+    consola.escribir("\nBuscar 'Huitzi': ");
+    consola.escribir_ent(texto.buscaletra(s, "Huitzi"));
+    consola.escribir("\nComparar igual: ");
+    consola.escribir_ent(texto.comparaletra("abc", "abc"));
+    consola.escribir("\nTexto -> ent: ");
+    consola.escribir_ent(texto.convierteaent("  -429 "));
+    consola.escribir("\nEnt -> texto: ");
+    consola.escribir(texto.conviertealetra(2026));
+    consola.escribir("\n");
+
+    variable ruta: texto = "/tmp/huitzi_ej44.tmp";
+    archivo.escribelo(ruta, "ok");
+    consola.escribir("Existe antes: ");
+    consola.escribir_ent(archivo.verificalo(ruta));
+    archivo.borralo(ruta);
+    consola.escribir("\nExiste despues: ");
+    consola.escribir_ent(archivo.verificalo(ruta));
+    consola.escribir("\n");
+
+    variable r: ent64 = 0;
+    asm("mov r10, 77\nadd r10, 1");
+    asm("nop");
+    consola.escribir("ASM ok\n");
+    retornar r;

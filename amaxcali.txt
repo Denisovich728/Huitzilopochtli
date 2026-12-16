@@ -1,0 +1,10 @@
+# Amaxcali — Registro de paquetes oficiales de Huitzilopochtli
+# Formato: paquete|carpeta|version|descripcion
+compilador|xochiquetzal|0.17|Compilador nativo Xochiquetzal (xochi + semillas x86_64)
+tenoch|tenoch|1.0|Biblioteca estandar base (memoria, texto, sistema)
+uxmal|uxmal|1.0|Motor grafico nativo (Wayland, X11, Win32)
+chichen|chichen|1.0|Cliente HTTP/HTTPS nativo (TLS)
+chacmultun|chacmultun|1.0|Concurrencia y sincronizacion (hilos, candados, semaforos)
+texcoco|texcoco|1.0|Estructuras de datos dinamicas y JSON (lista, mapa, json)
+ejemplos|ejemplos|1.0|Programas de ejemplo numerados (.hu)
+escritorio|escritorio|1.0|Icono .hu, MIME y resaltado de sintaxis

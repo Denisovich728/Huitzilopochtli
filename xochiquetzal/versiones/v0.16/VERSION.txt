@@ -1,0 +1,16 @@
+version: v0.16
+fecha: 2026-12-16T00:16:09-06:00
+nota: Xochiquetzal v2: constantes con expresiones/real64, alineamiento Win64 FFI e IR v2
+tamanos:
+ 221428 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.16/xochiquetzal.hu
+ 971952 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.16/xochiquetzal_linux.asm
+1070761 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.16/xochiquetzal_windows.asm
+ 156704 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.16/xochiquetzal_linux
+ 176640 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.16/xochiquetzal_windows.exe
+2597485 total
+sha256:
+3847d770aac5fedeafbafda148a2b63c99500fc6c6179299632bcfe52d5e03be  xochiquetzal.hu
+f246cbd7bd8b9a80ef9603829219ad30f930579a159995db9223c1115cf00c73  xochiquetzal_linux.asm
+9ef84d9dd16b9f3b1f5d202bbceff8fcb85965f0159204e271c7f3e2ea96afbb  xochiquetzal_windows.asm
+055814c352a48defde941e2a5c4263756cdf146222ac39a36a2ef4f06dea9833  xochiquetzal_linux
+bed2626684873478384a3b75651e37bca6bf837e969b42f60f9fb744abdaeb7a  xochiquetzal_windows.exe

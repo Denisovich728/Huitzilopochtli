@@ -474,6 +474,31 @@ if [[ "$res_red_win" != 'Hola desde Chichen!' ]]; then
 fi
 echo "[PASS] chichen.red_win (windows-x64 Winsock2 bajo Wine)"
 
+printf 'codice<tenoch.consola>;\ncodice<chichen.red>;\nfuncion principal() -> ent64:\n    red.iniciar();\n    variable s: ent64 = red.udp_abrir(18432);\n    variable c: ent64 = red.udp_abrir(0);\n    red.establecer_timeout(s, 1000);\n    red.udp_enviar_texto(c, "127.0.0.1", 18432, "UDP_OK");\n    variable b: carac[32];\n    red.udp_recibir(s, dir(b), 32);\n    variable ip: carac[32];\n    si red.resolver("127.0.0.1", dir(ip)) && red.ahora_ms() >= 0:\n        consola.escribir(dir(b));\n        consola.escribir(" ");\n        consola.escribir(dir(ip));\n        consola.escribir("\\n");\n    red.cerrar(c);\n    red.cerrar(s);\n    red.finalizar();\n    retornar 0;\n' > /tmp/huitzi_test/test_udp_lin.hu
+./xochi compilemos /tmp/huitzi_test/test_udp_lin.hu -o /tmp/huitzi_test/test_udp_lin
+res_udp_lin="$(timeout 10 /tmp/huitzi_test/test_udp_lin)"
+if [[ "$res_udp_lin" != 'UDP_OK 127.0.0.1' ]]; then
+    echo "FALLO UDP/resolver/ahora_ms (linux): [$res_udp_lin]"
+    exit 1
+fi
+echo "[PASS] chichen.red UDP + timeout + DNS + ahora_ms (linux)"
+
+sed 's/chichen\.red/chichen.red_win/; s/red\./red_win./g; s/18432/18433/' /tmp/huitzi_test/test_udp_lin.hu > /tmp/huitzi_test/test_udp_win.hu
+"$XOCHI" /tmp/huitzi_test/test_udp_win.hu /tmp/huitzi_test/test_udp_win.asm windows-x64
+nasm -f win64 /tmp/huitzi_test/test_udp_win.asm -o /tmp/huitzi_test/test_udp_win.obj
+lld-link /tmp/huitzi_test/test_udp_win.obj /subsystem:console /entry:mainCRTStartup \
+    "$LIB_KERNEL32" /usr/lib/wine/x86_64-windows/libws2_32.a \
+    /out:/tmp/huitzi_test/test_udp_win.exe
+res_udp_win="$(WINEDEBUG=-all timeout 60 wine /tmp/huitzi_test/test_udp_win.exe | tr -d '\r')"
+if [[ "$res_udp_win" != 'UDP_OK 127.0.0.1' ]]; then
+    echo "FALLO UDP/resolver/ahora_ms (windows): [$res_udp_win]"
+    exit 1
+fi
+echo "[PASS] chichen.red_win UDP + timeout + DNS + ahora_ms (windows-x64 bajo Wine)"
+
+./xochi compilemos ejemplos/42_chichen_udp_https.hu -o /tmp/huitzi_test/42_tls_lin
+echo "[PASS] 42_chichen_udp_https.hu (chichen.tls + libssl) compila y enlaza en Linux"
+
 echo "=== 18. Códice de multihilos chacmultun (41_hilos_chacmultun en Linux y Windows) ==="
 ./xochi compilemos ejemplos/41_hilos_chacmultun.hu -o /tmp/huitzi_test/41_hilos_lin
 res_thr_lin="$(timeout 10 /tmp/huitzi_test/41_hilos_lin)"
@@ -493,3 +518,45 @@ if [[ "$res_thr_win" != 'total=100000 ret=10 nucleos_ok=1' ]]; then
     exit 1
 fi
 echo "[PASS] chacmultun.hilos_win (windows-x64 CreateThread + CRITICAL_SECTION bajo Wine)"
+
+echo "=== 19. Fase 4: tenoch.texto, archivo.verificalo/borralo, asm y códice texcoco ==="
+./xochi compilemos ejemplos/44_tenoch_texto_archivo_asm.hu -o /tmp/huitzi_test/44_ej_lin
+res_ej44_lin="$(timeout 10 /tmp/huitzi_test/44_ej_lin)"
+esperado_44=$'Longitud: 24\nBuscar \'Huitzi\': 9\nComparar igual: 0\nTexto -> ent: -429\nEnt -> texto: 2026\nExiste antes: 1\nExiste despues: 0\nASM ok'
+if [[ "$res_ej44_lin" != "$esperado_44" ]]; then
+    echo "FALLO 44_tenoch_texto_archivo_asm (linux): [$res_ej44_lin]"
+    exit 1
+fi
+echo "[PASS] 44_tenoch_texto_archivo_asm.hu (linux)"
+
+sed 's|/tmp/huitzi_ej44.tmp|huitzi_ej44_win.tmp|' ejemplos/44_tenoch_texto_archivo_asm.hu > /tmp/huitzi_test/44_ej_win.hu
+"$XOCHI" /tmp/huitzi_test/44_ej_win.hu /tmp/huitzi_test/44_ej_win.asm windows-x64
+nasm -f win64 /tmp/huitzi_test/44_ej_win.asm -o /tmp/huitzi_test/44_ej_win.obj
+lld-link /tmp/huitzi_test/44_ej_win.obj /subsystem:console /entry:mainCRTStartup \
+    "$LIB_KERNEL32" /out:/tmp/huitzi_test/44_ej_win.exe
+res_ej44_win="$(WINEDEBUG=-all timeout 60 wine /tmp/huitzi_test/44_ej_win.exe | tr -d '\r')"
+if [[ "$res_ej44_win" != "$esperado_44" ]]; then
+    echo "FALLO 44_tenoch_texto_archivo_asm (windows): [$res_ej44_win]"
+    exit 1
+fi
+echo "[PASS] 44_tenoch_texto_archivo_asm.hu (windows-x64 bajo Wine)"
+
+./xochi compilemos ejemplos/45_texcoco_datos_json.hu -o /tmp/huitzi_test/45_ej_lin
+res_ej45_lin="$(timeout 10 /tmp/huitzi_test/45_ej_lin)"
+esperado_45=$'Lista[1]=20 len=3\nMapa ciudad=1325 tiene_v=1\nJSON proyecto=Huitzilopochtli version=17 activo=1 codex1=texcoco'
+if [[ "$res_ej45_lin" != "$esperado_45" ]]; then
+    echo "FALLO 45_texcoco_datos_json (linux): [$res_ej45_lin]"
+    exit 1
+fi
+echo "[PASS] 45_texcoco_datos_json.hu (linux)"
+
+"$XOCHI" ejemplos/45_texcoco_datos_json.hu /tmp/huitzi_test/45_ej_win.asm windows-x64
+nasm -f win64 /tmp/huitzi_test/45_ej_win.asm -o /tmp/huitzi_test/45_ej_win.obj
+lld-link /tmp/huitzi_test/45_ej_win.obj /subsystem:console /entry:mainCRTStartup \
+    "$LIB_KERNEL32" /out:/tmp/huitzi_test/45_ej_win.exe
+res_ej45_win="$(WINEDEBUG=-all timeout 60 wine /tmp/huitzi_test/45_ej_win.exe | tr -d '\r')"
+if [[ "$res_ej45_win" != "$esperado_45" ]]; then
+    echo "FALLO 45_texcoco_datos_json (windows): [$res_ej45_win]"
+    exit 1
+fi
+echo "[PASS] 45_texcoco_datos_json.hu (windows-x64 bajo Wine)"

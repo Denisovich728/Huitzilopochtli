@@ -130,6 +130,14 @@ resolver_extra_libs() {
                 EXTRA_LIBS+=(-lws2_32)
             fi
         fi
+        if grep -qE 'chichen\.tls' "$src"; then
+            if [[ "$dest" == "linux-x64" ]]; then
+                EXTRA_LIBS+=(-lssl)
+                if [[ " ${EXTRA_LIBS[*]} " != *" -lc "* ]]; then
+                    EXTRA_LIBS+=(-lc)
+                fi
+            fi
+        fi
         if grep -qE 'chacmultun\.hilos' "$src"; then
             if [[ "$dest" == "linux-x64" ]]; then
                 if [[ " ${EXTRA_LIBS[*]} " != *" -lc "* ]]; then
@@ -296,6 +304,7 @@ case "$SUBCMD" in
     probemos)
         if [[ -n "${1:-}" ]]; then
             ARCH_PRUEBA="$1"
+            EXTRA_LIBS=()
             [[ -f "$ARCH_PRUEBA" ]] || { echo "Error: no existe '$ARCH_PRUEBA'" >&2; exit 1; }
             tmp_dir="$(mktemp -d /tmp/xochi_prob_XXXXXX)"
             compilar_binario "$ARCH_PRUEBA" "$tmp_dir/prog_lin" "linux-x64"

@@ -2,14 +2,13 @@
 set -euo pipefail
 
 # Paynal — Gestor de paquetes y códices para Proyecto Huitzilopochtli
-# Descarga el compilador y los códices desde GitHub (rama main).
+# Lee el registro dinámico amaxcali.txt desde GitHub (rama main) con respaldo local.
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO="${HUITZI_REPO:-Denisovich728/Huizilopochtli}"
+REPO="${HUITZI_REPO:-Denisovich728/Huitzilopochtli}"
 RAMA="${HUITZI_RAMA:-main}"
 TARBALL_URL="https://github.com/${REPO}/archive/refs/heads/${RAMA}.tar.gz"
-
-PAQUETES_VALIDOS=("compilador" "tenoch" "uxmal" "chichen" "chacmultun" "ejemplos" "escritorio" "todos")
+AMAXCALI_URL="https://raw.githubusercontent.com/${REPO}/${RAMA}/amaxcali.txt"
 
 mostrar_ayuda() {
     cat <<EOF
@@ -17,51 +16,73 @@ Paynal — Gestor de paquetes para Proyecto Huitzilopochtli
 Repositorio: https://github.com/${REPO} (rama: ${RAMA})
 
 Uso:
-  ./paynal instalar <paquete>     Instala o actualiza un paquete desde GitHub
-  ./paynal actualizar [paquete]   Actualiza un paquete o los ya instalados
-  ./paynal quitar <paquete>       Elimina un códice o ejemplos locales
-  ./paynal listar                 Lista paquetes disponibles y estado local
-  ./paynal ayuda                  Muestra esta ayuda
+  ./paynal instalar <paquete> [reciente|vX.Y]  Instala un paquete (o 'todo' / 'todos')
+  ./paynal actualizar [paquete]                Actualiza un paquete o los ya instalados
+  ./paynal quitar <paquete>                    Elimina un códice o ejemplos locales
+  ./paynal listar                              Lista paquetes disponibles (amaxcali.txt)
+  ./paynal versiones                           Lista versiones disponibles del compilador
+  ./paynal usar <reciente|vX.Y>                Cambia la versión activa del compilador
+  ./paynal ayuda                               Muestra esta ayuda
 
-Paquetes disponibles:
-  compilador   Compilador modular Xochiquetzal + CLI xochi
-  tenoch       Códice base (consola, sistema, archivo, mate, memoria)
-  uxmal        Códice GUI (Wayland nativo wl_shm, X11, Win32)
-  chichen      Códice de red (TCP POSIX/Winsock2, DNS y reloj)
-  chacmultun   Códice de multihilos y candados (pthread / Win32)
-  ejemplos     Colección numerada de ejemplos (01..41)
-  escritorio   Icono .hu en el sistema y resaltado de sintaxis para IDEs
-  todos        Instala todos los paquetes anteriores
+Ejemplos:
+  ./paynal instalar todo reciente
+  ./paynal instalar compilador v0.16
+  ./paynal instalar texcoco
+  ./paynal usar v0.17
 
 Variables opcionales:
   HUITZI_REPO=usuario/repo   HUITZI_RAMA=main
 EOF
 }
 
+leer_amaxcali() {
+    local contenido=""
+    if command -v curl >/dev/null 2>&1; then
+        contenido="$(curl -fsSL --max-time 5 "$AMAXCALI_URL" 2>/dev/null || true)"
+    fi
+    if [[ -z "$contenido" && -f "$RAIZ/amaxcali.txt" ]]; then
+        contenido="$(cat "$RAIZ/amaxcali.txt")"
+    fi
+    if [[ -z "$contenido" ]]; then
+        echo "Error: no se pudo obtener amaxcali.txt ni en línea ni localmente." >&2
+        exit 1
+    fi
+    printf '%s\n' "$contenido" | grep -v '^[[:space:]]*#' | grep -v '^[[:space:]]*$'
+}
+
+obtener_campo_amaxcali() {
+    local pkg="$1"
+    local col="$2"
+    leer_amaxcali | awk -F'|' -v p="$pkg" -v c="$col" '$1 == p { print $c; exit }'
+}
+
+listar_paquetes_amaxcali() {
+    leer_amaxcali | cut -d'|' -f1
+}
+
 es_paquete_valido() {
     local p="$1"
-    for v in "${PAQUETES_VALIDOS[@]}"; do
-        if [[ "$v" == "$p" ]]; then
-            return 0
-        fi
-    done
-    return 1
+    if [[ "$p" == "todo" || "$p" == "todos" ]]; then
+        return 0
+    fi
+    local encontrado
+    encontrado="$(obtener_campo_amaxcali "$p" 1)"
+    [[ -n "$encontrado" ]]
 }
 
 estado_local() {
     local p="$1"
+    local carpeta
+    carpeta="$(obtener_campo_amaxcali "$p" 2)"
     case "$p" in
         compilador)
             [[ -d "$RAIZ/xochiquetzal" && -f "$RAIZ/xochi" ]] && echo "instalado" || echo "no instalado"
-            ;;
-        tenoch|uxmal|chichen|chacmultun|ejemplos)
-            [[ -d "$RAIZ/$p" ]] && echo "instalado" || echo "no instalado"
             ;;
         escritorio)
             [[ -d "$RAIZ/extras" && -f "$RAIZ/assets/logo.svg" ]] && echo "instalado" || echo "no instalado"
             ;;
         *)
-            echo "-"
+            [[ -n "$carpeta" && -d "$RAIZ/$carpeta" ]] && echo "instalado" || echo "no instalado"
             ;;
     esac
 }
@@ -74,26 +95,51 @@ descargar_tarball() {
     curl -fsSL "$TARBALL_URL" -o "$dest_tar"
 }
 
+seleccionar_version_compilador() {
+    local ver_req="${1:-reciente}"
+    local vdir="$RAIZ/xochiquetzal/versiones"
+    if [[ ! -d "$vdir" ]]; then
+        echo "Error: no existe $vdir. Instala primero 'compilador'." >&2
+        exit 1
+    fi
+
+    local target=""
+    if [[ "$ver_req" == "reciente" ]]; then
+        target="$(find "$vdir" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -E '^v[0-9]+' | sort -V | tail -n 1)"
+    else
+        target="$ver_req"
+    fi
+
+    if [[ -z "$target" || ! -d "$vdir/$target" ]]; then
+        echo "Error: la versión '$ver_req' no existe en $vdir." >&2
+        echo "Versiones disponibles:" >&2
+        find "$vdir" -mindepth 1 -maxdepth 1 -type d -printf '  %f\n' | sort -V >&2
+        exit 1
+    fi
+
+    printf '%s\n' "$target" > "$vdir/ACTUAL"
+    echo "[OK] versión activa del compilador: $target"
+}
+
 aplicar_paquete() {
     local src_root="$1"
     local p="$2"
+    local ver_req="${3:-}"
+    local carpeta
+    carpeta="$(obtener_campo_amaxcali "$p" 2)"
+
     case "$p" in
         compilador)
             rm -rf "$RAIZ/xochiquetzal"
             cp -r "$src_root/xochiquetzal" "$RAIZ/xochiquetzal"
             cp "$src_root/xochi" "$RAIZ/xochi"
+            [[ -f "$src_root/amaxcali.txt" ]] && cp "$src_root/amaxcali.txt" "$RAIZ/amaxcali.txt"
             chmod +x "$RAIZ/xochi"
             [[ -f "$RAIZ/xochiquetzal/guardar_version.sh" ]] && chmod +x "$RAIZ/xochiquetzal/guardar_version.sh"
             echo "[OK] compilador instalado en $RAIZ/xochiquetzal y $RAIZ/xochi"
-            ;;
-        tenoch|uxmal|chichen|chacmultun|ejemplos)
-            if [[ ! -d "$src_root/$p" ]]; then
-                echo "Error: el paquete '$p' no existe en el repositorio remoto." >&2
-                exit 1
+            if [[ -n "$ver_req" ]]; then
+                seleccionar_version_compilador "$ver_req"
             fi
-            rm -rf "$RAIZ/$p"
-            cp -r "$src_root/$p" "$RAIZ/$p"
-            echo "[OK] $p instalado en $RAIZ/$p"
             ;;
         escritorio)
             rm -rf "$RAIZ/extras" "$RAIZ/assets"
@@ -103,11 +149,21 @@ aplicar_paquete() {
             "$RAIZ/extras/sistema/instalar_escritorio.sh"
             echo "[OK] escritorio (icono .hu y resaltado en IDEs) instalado"
             ;;
+        *)
+            if [[ -z "$carpeta" || ! -d "$src_root/$carpeta" ]]; then
+                echo "Error: el paquete '$p' no existe en el repositorio remoto." >&2
+                exit 1
+            fi
+            rm -rf "$RAIZ/$carpeta"
+            cp -r "$src_root/$carpeta" "$RAIZ/$carpeta"
+            echo "[OK] $p instalado en $RAIZ/$carpeta"
+            ;;
     esac
 }
 
 cmd_instalar() {
     local pkg="${1:-}"
+    local ver_req="${2:-}"
     if [[ -z "$pkg" ]]; then
         echo "Error: indica el paquete a instalar. Usa './paynal listar'." >&2
         exit 1
@@ -130,31 +186,35 @@ cmd_instalar() {
         exit 1
     fi
 
-    if [[ "$pkg" == "todos" ]]; then
-        for sub in compilador tenoch uxmal chichen chacmultun ejemplos; do
-            aplicar_paquete "$src_root" "$sub"
-        done
+    if [[ "$pkg" == "todo" || "$pkg" == "todos" ]]; then
+        while IFS= read -r sub; do
+            if [[ "$sub" == "compilador" ]]; then
+                aplicar_paquete "$src_root" "$sub" "${ver_req:-reciente}"
+            else
+                aplicar_paquete "$src_root" "$sub"
+            fi
+        done < <(listar_paquetes_amaxcali)
     else
-        aplicar_paquete "$src_root" "$pkg"
+        aplicar_paquete "$src_root" "$pkg" "$ver_req"
     fi
 }
 
 cmd_actualizar() {
     local pkg="${1:-}"
     if [[ -n "$pkg" ]]; then
-        cmd_instalar "$pkg"
+        cmd_instalar "$pkg" "${2:-}"
         return
     fi
 
     local instalados=()
-    for sub in compilador tenoch uxmal chichen chacmultun ejemplos; do
+    while IFS= read -r sub; do
         if [[ "$(estado_local "$sub")" == "instalado" ]]; then
             instalados+=("$sub")
         fi
-    done
+    done < <(listar_paquetes_amaxcali)
 
     if [[ ${#instalados[@]} -eq 0 ]]; then
-        echo "No hay paquetes instalados localmente. Usa './paynal instalar todos'."
+        echo "No hay paquetes instalados localmente. Usa './paynal instalar todo'."
         exit 0
     fi
 
@@ -174,9 +234,13 @@ cmd_actualizar() {
 cmd_quitar() {
     local pkg="${1:-}"
     case "$pkg" in
-        uxmal|chichen|chacmultun|ejemplos)
+        uxmal|chichen|chacmultun|texcoco|ejemplos)
             rm -rf "$RAIZ/$pkg"
             echo "[OK] $pkg eliminado de $RAIZ/$pkg"
+            ;;
+        escritorio)
+            rm -rf "$RAIZ/extras" "$RAIZ/assets"
+            echo "[OK] escritorio eliminado de $RAIZ"
             ;;
         compilador|tenoch)
             echo "Aviso: '$pkg' es parte del núcleo base; si deseas reinstalarlo usa './paynal instalar $pkg'." >&2
@@ -191,14 +255,41 @@ cmd_quitar() {
 
 cmd_listar() {
     echo "=== Paquetes de Proyecto Huitzilopochtli (${REPO}@${RAMA}) ==="
-    printf "%-14s %-15s %s\n" "PAQUETE" "ESTADO" "RUTA"
-    for sub in compilador tenoch uxmal chichen chacmultun ejemplos; do
+    printf "%-14s %-8s %-14s %s\n" "PAQUETE" "VER" "ESTADO" "DESCRIPCION"
+    while IFS='|' read -r sub carpeta ver desc; do
         local st
         st="$(estado_local "$sub")"
-        local ruta="$RAIZ/$sub"
-        [[ "$sub" == "compilador" ]] && ruta="$RAIZ/xochiquetzal"
-        printf "%-14s %-15s %s\n" "$sub" "$st" "$ruta"
-    done
+        printf "%-14s %-8s %-14s %s\n" "$sub" "$ver" "$st" "$desc"
+    done < <(leer_amaxcali)
+    echo ""
+    echo "Alias especiales: todo | todos (instala todos los paquetes; acepta [reciente|vX.Y])"
+}
+
+cmd_versiones() {
+    local vdir="$RAIZ/xochiquetzal/versiones"
+    local actual=""
+    [[ -f "$vdir/ACTUAL" ]] && actual="$(cat "$vdir/ACTUAL" | tr -d '[:space:]')"
+    echo "=== Versiones de Xochiquetzal ==="
+    if [[ -d "$vdir" ]]; then
+        while IFS= read -r v; do
+            if [[ "$v" == "$actual" ]]; then
+                echo "  * $v (activa)"
+            else
+                echo "    $v"
+            fi
+        done < <(find "$vdir" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -E '^v[0-9]+' | sort -V)
+    else
+        echo "  (compilador no instalado localmente; usa './paynal instalar compilador')"
+    fi
+}
+
+cmd_usar() {
+    local ver="${1:-}"
+    if [[ -z "$ver" ]]; then
+        echo "Error: indica una versión (ej. './paynal usar v0.17' o './paynal usar reciente')." >&2
+        exit 1
+    fi
+    seleccionar_version_compilador "$ver"
 }
 
 SUBCMD="${1:-ayuda}"
@@ -206,16 +297,22 @@ shift || true
 
 case "$SUBCMD" in
     instalar|install)
-        cmd_instalar "${1:-}"
+        cmd_instalar "${1:-}" "${2:-}"
         ;;
     actualizar|update)
-        cmd_actualizar "${1:-}"
+        cmd_actualizar "${1:-}" "${2:-}"
         ;;
     quitar|remove|uninstall)
         cmd_quitar "${1:-}"
         ;;
     listar|list)
         cmd_listar
+        ;;
+    versiones|versions)
+        cmd_versiones
+        ;;
+    usar|use)
+        cmd_usar "${1:-}"
         ;;
     ayuda|help|-h|--help)
         mostrar_ayuda

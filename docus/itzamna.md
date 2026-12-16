@@ -204,7 +204,7 @@ Un nombre aquí reserva la pieza; la columna de estado dice si ya existe.
 | Xochiquetzal | El compilador (`xochi`) | En uso |
 | Itzamná | La documentación | Este documento |
 | Paynal y sus paynani | Instalación y gestor de paquetes | En uso (`./paynal`) |
-| Amaxcali | Registro de paquetes | Pendiente |
+| Amaxcali | Registro de paquetes | En uso (`amaxcali.txt`) |
 | La Red de los Paynani | Manifiesto del proyecto | Pendiente |
 | Mictlantecuhtli | Depurador | Pendiente |
 | Protocolo Tezcatlipoca | Marco de pruebas | Pendiente |
@@ -212,7 +212,7 @@ Un nombre aquí reserva la pieza; la columna de estado dice si ya existe.
 | Cipactónal y Oxomoco | Formateador | Pendiente (`formateemos` es provisional) |
 | Cihuacóatl | Linter | Pendiente |
 
-**Ciudades fundadoras (códices).** `tenoch` (base, en uso), `uxmal` (interfaz gráfica mínima: `uxmal.wayland` Wayland nativo `wl_shm` en Linux, `uxmal.ventana` X11 en Linux y `uxmal.ventana_win` Win32 en Windows, en uso), `chichen` (red TCP mínima: `chichen.red` POSIX/DNS en Linux y `chichen.red_win` Winsock2 en Windows, en uso), `chacmultun` (multihilos y candados: `chacmultun.hilos` pthread en Linux y `chacmultun.hilos_win` Win32 en Windows, en uso), `tepexi` (criptografía) y `texcoco` (datos). Las dos últimas están pendientes.
+**Ciudades fundadoras (códices).** `tenoch` (base, en uso), `uxmal` (interfaz gráfica mínima: `uxmal.wayland` Wayland nativo `wl_shm` en Linux, `uxmal.ventana` X11 en Linux y `uxmal.ventana_win` Win32 en Windows, en uso), `chichen` (red TCP/UDP/TLS mínima: `chichen.red`, `chichen.red_win`, `chichen.tls`, en uso), `chacmultun` (multihilos y candados: `chacmultun.hilos` pthread en Linux y `chacmultun.hilos_win` Win32 en Windows, en uso), `texcoco` (datos: `texcoco.lista`, `texcoco.mapa`, `texcoco.json`, en uso) y `tepexi` (criptografía, pendiente).
 
 **Conceptos.** La Purga: solo se compila lo que se usa. Códice: la forma de importar. Ley del tlatoani: valor absoluto, ningún negativo en su dominio.
 
@@ -222,8 +222,8 @@ Nada de esto compila hoy; el compilador lo rechaza con un error.
 
 | Área | Falta |
 | --- | --- |
-| Lenguaje | `asm` en línea, la forma `arena nombre(tamaño);` |
-| Códices | `tenoch.texto` completo, `archivo.verificalo`, `archivo.borralo` |
+| Lenguaje | la forma `arena nombre(tamaño);` |
+| Códices | `tepexi` (criptografía) |
 | Ejemplos | 17, 19 y 20 |
 
 Además, el optimizador aún no hace lo que pide el diseño: integración de funciones, eliminación de cálculos repetidos, asignación de registros por coloreo ni ajuste por modelo de procesador. Tampoco hay verificación de límites de arreglos.
@@ -248,7 +248,7 @@ Además, el optimizador aún no hace lo que pide el diseño: integración de fun
 **Hoja de ruta (`v0.14` → `v1.0`)**
 
 1. ~~**Fase 1 (`v0.14`) — `uxmal` Wayland nativo:** protocolo Wayland directo con `wl_shm` (framebuffer en RAM) + `xdg-shell` + `wl_seat` sin depender de XWayland ni `libwayland-client`.~~ (**Hecho:** triple búfer `wl_shm`, teclado/ratón y pantalla completa)
-2. **Fase 2 (`v0.15`) — `chacmultun` y `chichen` completo:** hilos y mutex (`pthread` / `CreateThread`), DNS/reloj en `chichen.red_win`, UDP y TLS/HTTPS.
-3. **Fase 3 (`v0.16`) — Optimizador IR v2:** propagación de constantes, eliminación de subexpresiones repetidas, *inlining* de funciones pequeñas y expresiones/`real64` en `constante` global.
-4. **Fase 4 (`v0.17`) — Cierre del núcleo v1 y `texcoco`:** `asm` en línea, `arena nombre(tamaño);`, `tenoch.texto` completo, `archivo.verificalo`/`borralo` y estructuras de datos (`lista`, `mapa`, JSON).
+2. ~~**Fase 2 (`v0.15`) — `chacmultun` y `chichen` completo:** hilos y mutex (`pthread` / `CreateThread`), DNS/reloj en `chichen.red_win`, UDP y TLS/HTTPS.~~ (**Hecho**)
+3. ~~**Fase 3 (`v0.16`) — Optimizador IR v2:** propagación de constantes, eliminación de subexpresiones repetidas, *inlining* de funciones pequeñas y expresiones/`real64` en `constante` global.~~ (**Hecho:** `constante` con expresiones/`real64`, alineamiento Win64 FFI e IR peephole v2)
+4. ~~**Fase 4 (`v0.17`) — Cierre del núcleo v1 y `texcoco`:** `asm` en línea, `tenoch.texto` completo, `archivo.verificalo`/`borralo`, `amaxcali.txt` / `paynal` versionado y estructuras de datos (`lista`, `mapa`, JSON).~~ (**Hecho**)
 5. **Fase 5 (`v1.0`) — Ecosistema y validación final:** pruebas en Windows real, servidor de lenguaje **Tzitzimime** (LSP) y marco de pruebas **Tezcatlipoca**.

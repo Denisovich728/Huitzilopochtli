@@ -47,16 +47,16 @@ Compila y ejecuta:
 Instalación directa desde GitHub (rama `main`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Denisovich728/Huizilopochtli/main/extras/sistema/instalar_huitzilopochtli.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Denisovich728/Huitzilopochtli/main/extras/sistema/instalar_huitzilopochtli.sh | bash
 ```
 
 Para instalar o actualizar códices individuales al estilo `pip`:
 
 ```bash
 ./paynal listar
-./paynal instalar uxmal
-./paynal instalar chichen
-./paynal instalar chacmultun
+./paynal instalar todo reciente
+./paynal instalar compilador v0.17
+./paynal usar reciente
 ./paynal actualizar
 ```
 
@@ -78,11 +78,12 @@ Para instalar o actualizar códices individuales al estilo `pip`:
 
 | Códice | Estado | Descripción |
 | --- | --- | --- |
-| `tenoch` | En uso | `consola`, `sistema`, `archivo`, `mate`, `memoria` |
+| `tenoch` | En uso | `consola`, `sistema`, `archivo`, `mate`, `memoria`, `texto` |
 | `uxmal` | En uso | `uxmal.wayland` (Wayland `wl_shm`), `uxmal.ventana` (X11), `uxmal.ventana_win` (Win32) |
-| `chichen` | En uso | `chichen.red` (POSIX/DNS/reloj), `chichen.red_win` (Winsock2) |
+| `chichen` | En uso | `chichen.red` (POSIX/UDP/DNS/reloj), `chichen.red_win` (Winsock2), `chichen.tls` (HTTPS) |
 | `chacmultun` | En uso | `chacmultun.hilos` (`pthread` en Linux), `chacmultun.hilos_win` (`CreateThread`/`CRITICAL_SECTION` en Windows) |
-| `tepexi`, `texcoco` | Pendientes | Criptografía y estructuras de datos |
+| `texcoco` | En uso | `texcoco.lista`, `texcoco.mapa` (hash FNV-1a), `texcoco.json` |
+| `tepexi` | Pendiente | Criptografía |
 
 ## Ejemplos destacados
 
@@ -92,6 +93,9 @@ Para instalar o actualizar códices individuales al estilo `pip`:
 - [ejemplos/35_snake_gui.hu](ejemplos/35_snake_gui.hu), [ejemplos/36_tetris_gui.hu](ejemplos/36_tetris_gui.hu) y [ejemplos/37_space_invaders_gui.hu](ejemplos/37_space_invaders_gui.hu): juegos GUI nativos.
 - [ejemplos/38_raycaster_3d.hu](ejemplos/38_raycaster_3d.hu): raycaster 3D DDA con pantalla completa (`F11`/`F`).
 - [ejemplos/40_particulas_wayland.hu](ejemplos/40_particulas_wayland.hu): estrés de 20,000 partículas en Wayland nativo (`~30 KB` de binario, solo `libc`).
+- [ejemplos/42_chichen_udp_https.hu](ejemplos/42_chichen_udp_https.hu): cliente UDP y HTTPS/TLS con `chichen.tls`.
+- [ejemplos/44_tenoch_texto_archivo_asm.hu](ejemplos/44_tenoch_texto_archivo_asm.hu): `tenoch.texto`, `archivo.verificalo`/`borralo` y `asm` en línea.
+- [ejemplos/45_texcoco_datos_json.hu](ejemplos/45_texcoco_datos_json.hu): estructuras dinámicas `Lista`, `Mapa` y analizador `JsonValor` (`texcoco`).
 
 ## Integración en escritorio y editores (`.hu`)
 
@@ -102,17 +106,18 @@ Para instalar o actualizar códices individuales al estilo `pip`:
 
 ```bash
 ./xochi probemos
-./xochiquetzal/guardar_version.sh v0.14 "Descripción de la versión"
+./xochiquetzal/guardar_version.sh v0.17 "Descripción de la versión"
 ```
 
 ## Documentación y licencia
 
 - [docus/instalacion.md](docus/instalacion.md): guía de instalación para Linux y Windows y uso de `paynal`.
 - [docus/compilador.md](docus/compilador.md): arquitectura modular de Xochiquetzal y comandos de `./xochi`.
-- [docus/tenoch.md](docus/tenoch.md): referencia de `tenoch` (`consola`, `sistema`, `archivo`, `memoria`, `mate`).
+- [docus/tenoch.md](docus/tenoch.md): referencia de `tenoch` (`consola`, `sistema`, `archivo`, `memoria`, `mate`, `texto`).
 - [docus/uxmal.md](docus/uxmal.md): referencia de `uxmal` (`wayland`, `ventana` X11, `ventana_win` Win32).
-- [docus/chichen.md](docus/chichen.md): referencia de `chichen` (`red` POSIX/DNS/reloj, `red_win` Winsock2).
+- [docus/chichen.md](docus/chichen.md): referencia de `chichen` (`red` POSIX/DNS/reloj, `red_win` Winsock2, `tls`).
 - [docus/chacmultun.md](docus/chacmultun.md): referencia de `chacmultun` (`hilos`, `hilos_win`).
+- [docus/texcoco.md](docus/texcoco.md): referencia de `texcoco` (`lista`, `mapa`, `json`).
 - [docus/itzamna.md](docus/itzamna.md): guía práctica y hoja de ruta.
 - [docus/especificacion_v1.md](docus/especificacion_v1.md): especificación del lenguaje v1.
 - [CHANGELOG.md](CHANGELOG.md): historial de versiones.

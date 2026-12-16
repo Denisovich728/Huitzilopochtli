@@ -1,0 +1,27 @@
+# Ejemplo 43: Constantes globales con expresiones y real64 (v0.16)
+
+códice<tenoch.consola>;
+
+constante COLS: ent64 = 24;
+constante CELDA: ent64 = 20;
+constante MARGEN: ent64 = 16;
+constante VENT_W: ent64 = COLS * CELDA + MARGEN * 2;
+constante MASCARA: ent64 = (1 << 8) - 1;
+constante PI: real64 = 3.1415;
+constante NEG_E: real64 = -2.5;
+
+función principal() -> ent64:
+    variable arr: ent64[VENT_W];
+    arr[0] = 77;
+    consola.escribir("W=");
+    consola.escribir_ent(VENT_W);
+    consola.escribir(" M=");
+    consola.escribir_ent(MASCARA);
+    consola.escribir(" PI=");
+    consola.escribir_real(PI);
+    consola.escribir(" NEG=");
+    consola.escribir_real(NEG_E);
+    consola.escribir(" A0=");
+    consola.escribir_ent(arr[0]);
+    consola.escribir("\n");
+    retornar 0;

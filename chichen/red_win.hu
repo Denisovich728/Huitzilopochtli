@@ -3,14 +3,20 @@
 externa funcion WSAStartup(ver: ent64, data: puntero nat8) -> ent64;
 externa funcion WSACleanup() -> ent64;
 externa funcion socket(dom: ent64, tipo: ent64, proto: ent64) -> ent64;
-externa funcion setsockopt(fd: ent64, nivel: ent64, opt: ent64, val: puntero ent32, lon: ent64) -> ent64;
+externa funcion setsockopt(fd: ent64, nivel: ent64, opt: ent64, val: puntero nat8, lon: ent64) -> ent64;
 externa funcion bind(fd: ent64, addr: puntero nat8, lon: ent64) -> ent64;
 externa funcion listen(fd: ent64, backlog: ent64) -> ent64;
 externa funcion accept(fd: ent64, addr: puntero nat8, lon: puntero ent32) -> ent64;
 externa funcion connect(fd: ent64, addr: puntero nat8, lon: ent64) -> ent64;
 externa funcion send(sock: ent64, buf: texto, lon: ent64, flags: ent64) -> ent64;
 externa funcion recv(sock: ent64, buf: puntero carac, lon: ent64, flags: ent64) -> ent64;
+externa funcion sendto(sock: ent64, buf: texto, lon: ent64, flags: ent64, addr: puntero nat8, alen: ent64) -> ent64;
+externa funcion recvfrom(sock: ent64, buf: puntero carac, lon: ent64, flags: ent64, addr: puntero nat8, alen: puntero ent32) -> ent64;
 externa funcion closesocket(sock: ent64) -> ent64;
+externa funcion getaddrinfo(node: texto, service: texto, hints: puntero ent32, res: puntero ent64) -> ent64;
+externa funcion freeaddrinfo(res: ent64);
+externa funcion GetTickCount64() -> ent64;
+externa funcion RtlMoveMemory(dst: puntero nat8, src: ent64, n: ent64);
 
 global wsa_data: nat8[512];
 
@@ -77,7 +83,11 @@ publico funcion escuchar(puerto: ent64) -> ent64:
     si fd < 0:
         retornar -1;
     # SOL_SOCKET = 0xFFFF (65535), SO_REUSEADDR = 4 en Winsock2
-    variable opt: ent32 = 1;
+    variable opt: nat8[4];
+    opt[0] = 1;
+    opt[1] = 0;
+    opt[2] = 0;
+    opt[3] = 0;
     setsockopt(fd, 65535, 4, dir(opt), 4);
     si c_int(bind(fd, dir(sa), 16)) < 0:
         closesocket(fd);
@@ -127,3 +137,119 @@ publico funcion recibir(sock: ent64, buf: puntero carac, max_bytes: ent64) -> en
 publico funcion cerrar(sock: ent64):
     si sock >= 0:
         closesocket(sock);
+
+funcion escribir_octeto_win(buf: puntero carac, pos: ent64, val: ent64) -> ent64:
+    si val >= 100:
+        buf[pos] = carac(48 + (val / 100));
+        pos += 1;
+        buf[pos] = carac(48 + ((val / 10) % 10));
+        pos += 1;
+        buf[pos] = carac(48 + (val % 10));
+        pos += 1;
+    sino_si val >= 10:
+        buf[pos] = carac(48 + (val / 10));
+        pos += 1;
+        buf[pos] = carac(48 + (val % 10));
+        pos += 1;
+    sino:
+        buf[pos] = carac(48 + val);
+        pos += 1;
+    retornar pos;
+
+publico funcion ahora_ms() -> ent64:
+    retornar GetTickCount64();
+
+publico funcion resolver(host: texto, ip_out: puntero carac) -> logico:
+    si host == nulo || ip_out == nulo:
+        retornar falso;
+    variable hints: ent32[12];
+    para i en 0..12:
+        hints[i] = 0;
+    # ai_family = AF_INET (2), ai_socktype = SOCK_STREAM (1)
+    hints[1] = 2;
+    hints[2] = 1;
+    variable res: ent64 = 0;
+    si c_int(getaddrinfo(host, nulo, dir(hints), dir(res))) != 0 || res == 0:
+        retornar falso;
+    # En Win64 addrinfo.ai_addr está en offset 32 (ai_addrlen es size_t de 8 bytes en Win64)
+    variable ptr_bytes: nat8[8];
+    RtlMoveMemory(dir(ptr_bytes), res + 32, 8);
+    variable ai_addr_val: ent64 = 0;
+    variable shift: ent64 = 0;
+    para i en 0..8:
+        ai_addr_val = ai_addr_val | (ent64(ptr_bytes[i]) << shift);
+        shift += 8;
+    si ai_addr_val == 0:
+        freeaddrinfo(res);
+        retornar falso;
+    variable sa: nat8[16];
+    RtlMoveMemory(dir(sa), ai_addr_val, 16);
+    freeaddrinfo(res);
+    variable pos: ent64 = 0;
+    pos = escribir_octeto_win(ip_out, pos, ent64(sa[4]));
+    ip_out[pos] = '.';
+    pos += 1;
+    pos = escribir_octeto_win(ip_out, pos, ent64(sa[5]));
+    ip_out[pos] = '.';
+    pos += 1;
+    pos = escribir_octeto_win(ip_out, pos, ent64(sa[6]));
+    ip_out[pos] = '.';
+    pos += 1;
+    pos = escribir_octeto_win(ip_out, pos, ent64(sa[7]));
+    ip_out[pos] = '\0';
+    retornar verdadero;
+
+publico funcion establecer_timeout(sock: ent64, ms: ent64) -> logico:
+    si sock < 0 || ms < 0:
+        retornar falso;
+    variable tv: nat8[4];
+    para i en 0..4:
+        tv[i] = nat8((ms >> (i * 8)) & 255);
+    # SOL_SOCKET = 65535, SO_RCVTIMEO = 4102 (0x1006), SO_SNDTIMEO = 4101 (0x1005)
+    variable r1: ent64 = c_int(setsockopt(sock, 65535, 4102, dir(tv), 4));
+    variable r2: ent64 = c_int(setsockopt(sock, 65535, 4101, dir(tv), 4));
+    retornar r1 == 0 && r2 == 0;
+
+publico funcion udp_abrir(puerto: ent64) -> ent64:
+    # AF_INET = 2, SOCK_DGRAM = 2, IPPROTO_UDP = 0
+    variable fd: ent64 = socket(2, 2, 0);
+    si fd < 0:
+        retornar -1;
+    si puerto > 0:
+        variable opt: nat8[4];
+        opt[0] = 1;
+        opt[1] = 0;
+        opt[2] = 0;
+        opt[3] = 0;
+        setsockopt(fd, 65535, 4, dir(opt), 4);
+        variable sa: nat8[16];
+        si !llenar_sockaddr_win(dir(sa), nulo, puerto):
+            closesocket(fd);
+            retornar -1;
+        si c_int(bind(fd, dir(sa), 16)) < 0:
+            closesocket(fd);
+            retornar -1;
+    retornar fd;
+
+publico funcion udp_enviar(sock: ent64, ip: texto, puerto: ent64, datos: texto, lon: ent64) -> ent64:
+    si sock < 0 || ip == nulo || datos == nulo || lon < 0:
+        retornar -1;
+    variable sa: nat8[16];
+    si !llenar_sockaddr_win(dir(sa), ip, puerto):
+        retornar -1;
+    retornar c_int(sendto(sock, datos, lon, 0, dir(sa), 16));
+
+publico funcion udp_enviar_texto(sock: ent64, ip: texto, puerto: ent64, s: texto) -> ent64:
+    si s == nulo:
+        retornar -1;
+    retornar udp_enviar(sock, ip, puerto, s, lon_texto_red_win(s));
+
+publico funcion udp_recibir(sock: ent64, buf: puntero carac, max_bytes: ent64) -> ent64:
+    si sock < 0 || buf == nulo:
+        retornar -1;
+    si max_bytes <= 0:
+        retornar 0;
+    variable n: ent64 = c_int(recvfrom(sock, buf, max_bytes - 1, 0, nulo, nulo));
+    si n >= 0:
+        buf[n] = '\0';
+    retornar n;

@@ -1,0 +1,187 @@
+# Códice chichen.tls — Cliente HTTPS/TLS nativo para Linux (OpenSSL libssl)
+
+externa funcion socket(dom: ent64, tipo: ent64, proto: ent64) -> ent64;
+externa funcion connect(fd: ent64, addr: puntero nat8, lon: ent64) -> ent64;
+externa funcion close(fd: ent64) -> ent64;
+externa funcion getaddrinfo(node: texto, service: texto, hints: puntero ent32, res: puntero ent64) -> ent64;
+externa funcion freeaddrinfo(res: ent64);
+externa funcion memcpy(dst: puntero nat8, src: ent64, n: ent64) -> ent64;
+
+externa funcion TLS_client_method() -> ent64;
+externa funcion SSL_CTX_new(meth: ent64) -> ent64;
+externa funcion SSL_CTX_free(ctx: ent64);
+externa funcion SSL_new(ctx: ent64) -> ent64;
+externa funcion SSL_set_fd(ssl: ent64, fd: ent64) -> ent64;
+externa funcion SSL_ctrl(ssl: ent64, cmd: ent64, larg: ent64, parg: texto) -> ent64;
+externa funcion SSL_connect(ssl: ent64) -> ent64;
+externa funcion SSL_write(ssl: ent64, buf: texto, num: ent64) -> ent64;
+externa funcion SSL_read(ssl: ent64, buf: puntero carac, num: ent64) -> ent64;
+externa funcion SSL_shutdown(ssl: ent64) -> ent64;
+externa funcion SSL_free(ssl: ent64);
+
+global tls_ssl: ent64[16];
+global tls_ctx: ent64[16];
+global tls_fd: ent64[16];
+global tls_init: logico = falso;
+
+funcion tls_c_int(v: ent64) -> ent64:
+    variable r: ent32 = ent32(v);
+    retornar r;
+
+funcion tls_lon(s: texto) -> ent64:
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        i += 1;
+    retornar i;
+
+funcion tls_init_slots():
+    si tls_init:
+        retornar;
+    para i en 0..16:
+        tls_ssl[i] = 0;
+        tls_ctx[i] = 0;
+        tls_fd[i] = -1;
+    tls_init = verdadero;
+
+funcion tls_conectar_tcp(host: texto, puerto: ent64) -> ent64:
+    variable hints: ent32[12];
+    para i en 0..12:
+        hints[i] = 0;
+    hints[1] = 2;
+    hints[2] = 1;
+    variable res: ent64 = 0;
+    si tls_c_int(getaddrinfo(host, nulo, dir(hints), dir(res))) != 0 || res == 0:
+        retornar -1;
+    variable ptr_bytes: nat8[8];
+    memcpy(dir(ptr_bytes), res + 24, 8);
+    variable ai_addr_val: ent64 = 0;
+    variable shift: ent64 = 0;
+    para i en 0..8:
+        ai_addr_val = ai_addr_val | (ent64(ptr_bytes[i]) << shift);
+        shift += 8;
+    si ai_addr_val == 0:
+        freeaddrinfo(res);
+        retornar -1;
+    variable sa: nat8[16];
+    memcpy(dir(sa), ai_addr_val, 16);
+    freeaddrinfo(res);
+    sa[2] = nat8((puerto >> 8) & 255);
+    sa[3] = nat8(puerto & 255);
+    variable fd: ent64 = tls_c_int(socket(2, 1, 0));
+    si fd < 0:
+        retornar -1;
+    si tls_c_int(connect(fd, dir(sa), 16)) < 0:
+        close(fd);
+        retornar -1;
+    retornar fd;
+
+publico funcion conectar(host: texto, puerto: ent64) -> ent64:
+    si host == nulo || puerto <= 0:
+        retornar 0;
+    tls_init_slots();
+    variable fd: ent64 = tls_conectar_tcp(host, puerto);
+    si fd < 0:
+        retornar 0;
+    variable meth: ent64 = TLS_client_method();
+    variable ctx: ent64 = SSL_CTX_new(meth);
+    si ctx == 0:
+        close(fd);
+        retornar 0;
+    variable ssl: ent64 = SSL_new(ctx);
+    si ssl == 0:
+        SSL_CTX_free(ctx);
+        close(fd);
+        retornar 0;
+    SSL_set_fd(ssl, fd);
+    # SSL_CTRL_SET_TLSEXT_HOSTNAME = 55
+    SSL_ctrl(ssl, 55, 0, host);
+    si tls_c_int(SSL_connect(ssl)) <= 0:
+        SSL_free(ssl);
+        SSL_CTX_free(ctx);
+        close(fd);
+        retornar 0;
+    para i en 0..16:
+        si tls_ssl[i] == 0:
+            tls_ssl[i] = ssl;
+            tls_ctx[i] = ctx;
+            tls_fd[i] = fd;
+            romper;
+    retornar ssl;
+
+publico funcion enviar_texto(con: ent64, s: texto) -> ent64:
+    si con == 0 || s == nulo:
+        retornar -1;
+    retornar tls_c_int(SSL_write(con, s, tls_lon(s)));
+
+publico funcion recibir(con: ent64, buf: puntero carac, max_bytes: ent64) -> ent64:
+    si con == 0 || buf == nulo:
+        retornar -1;
+    si max_bytes <= 0:
+        retornar 0;
+    variable n: ent64 = tls_c_int(SSL_read(con, buf, max_bytes - 1));
+    si n >= 0:
+        buf[n] = '\0';
+    retornar n;
+
+publico funcion cerrar(con: ent64):
+    si con == 0:
+        retornar;
+    SSL_shutdown(con);
+    SSL_free(con);
+    para i en 0..16:
+        si tls_ssl[i] == con:
+            si tls_ctx[i] != 0:
+                SSL_CTX_free(tls_ctx[i]);
+            si tls_fd[i] >= 0:
+                close(tls_fd[i]);
+            tls_ssl[i] = 0;
+            tls_ctx[i] = 0;
+            tls_fd[i] = -1;
+            romper;
+
+funcion tls_copiar_txt(dst: puntero carac, pos: ent64, s: texto) -> ent64:
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        dst[pos] = s[i];
+        pos += 1;
+        i += 1;
+    retornar pos;
+
+publico funcion https_get(host: texto, ruta: texto, buf: puntero carac, max_bytes: ent64) -> ent64:
+    si host == nulo || buf == nulo || max_bytes <= 0:
+        retornar -1;
+    variable con: ent64 = conectar(host, 443);
+    si con == 0:
+        retornar -1;
+    variable req: carac[512];
+    variable p: ent64 = 0;
+    p = tls_copiar_txt(dir(req), p, "GET ");
+    si ruta == nulo || ruta[0] == '\0':
+        p = tls_copiar_txt(dir(req), p, "/");
+    sino:
+        p = tls_copiar_txt(dir(req), p, ruta);
+    p = tls_copiar_txt(dir(req), p, " HTTP/1.1");
+    req[p] = carac(13);
+    p += 1;
+    req[p] = '\n';
+    p += 1;
+    p = tls_copiar_txt(dir(req), p, "Host: ");
+    p = tls_copiar_txt(dir(req), p, host);
+    req[p] = carac(13);
+    p += 1;
+    req[p] = '\n';
+    p += 1;
+    p = tls_copiar_txt(dir(req), p, "Connection: close");
+    req[p] = carac(13);
+    p += 1;
+    req[p] = '\n';
+    p += 1;
+    req[p] = carac(13);
+    p += 1;
+    req[p] = '\n';
+    p += 1;
+    req[p] = '\0';
+    enviar_texto(con, dir(req));
+    variable n: ent64 = recibir(con, buf, max_bytes);
+    cerrar(con);
+    retornar n;

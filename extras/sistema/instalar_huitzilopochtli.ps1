@@ -1,6 +1,6 @@
 # Instalador Paynal-first de Proyecto Huitzilopochtli para Windows (PowerShell)
 $ErrorActionPreference = "Stop"
-$Repo = if ($env:HUITZI_REPO) { $env:HUITZI_REPO } else { "Denisovich728/Huizilopochtli" }
+$Repo = if ($env:HUITZI_REPO) { $env:HUITZI_REPO } else { "Denisovich728/Huitzilopochtli" }
 $Rama = if ($env:HUITZI_RAMA) { $env:HUITZI_RAMA } else { "main" }
 $Destino = if ($env:HUITZI_HOME) { $env:HUITZI_HOME } else { Join-Path $env:USERPROFILE ".huitzilopochtli" }
 $RawBase = "https://raw.githubusercontent.com/$Repo/$Rama"

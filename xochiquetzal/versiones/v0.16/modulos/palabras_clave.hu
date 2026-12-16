@@ -1,0 +1,92 @@
+# Módulo caja negra: tabla de palabras clave de Huitzilopochtli (con y sin acentos UTF-8)
+
+funcion kw_igual(src: texto, ini: ent64, len: ent64, b: texto) -> logico:
+    variable i: ent64 = 0;
+    mientras i < len:
+        si b[i] == '\0' || src[ini + i] != b[i]:
+            retornar falso;
+        i += 1;
+    retornar b[i] == '\0';
+
+publico funcion buscar_kw(src: texto, ini: ent64, len: ent64) -> ent64:
+    si kw_igual(src, ini, len, "codice") || kw_igual(src, ini, len, "códice"):
+        retornar 10;
+    si kw_igual(src, ini, len, "funcion") || kw_igual(src, ini, len, "función"):
+        retornar 11;
+    si kw_igual(src, ini, len, "variable"):
+        retornar 12;
+    si kw_igual(src, ini, len, "constante"):
+        retornar 13;
+    si kw_igual(src, ini, len, "global"):
+        retornar 14;
+    si kw_igual(src, ini, len, "publico") || kw_igual(src, ini, len, "público"):
+        retornar 15;
+    si kw_igual(src, ini, len, "exportar"):
+        retornar 16;
+    si kw_igual(src, ini, len, "externa"):
+        retornar 17;
+    si kw_igual(src, ini, len, "si"):
+        retornar 18;
+    si kw_igual(src, ini, len, "sino_si"):
+        retornar 19;
+    si kw_igual(src, ini, len, "sino"):
+        retornar 20;
+    si kw_igual(src, ini, len, "mientras"):
+        retornar 21;
+    si kw_igual(src, ini, len, "romper"):
+        retornar 22;
+    si kw_igual(src, ini, len, "continuar"):
+        retornar 23;
+    si kw_igual(src, ini, len, "retornar"):
+        retornar 24;
+    si kw_igual(src, ini, len, "verdadero"):
+        retornar 25;
+    si kw_igual(src, ini, len, "falso"):
+        retornar 26;
+    si kw_igual(src, ini, len, "nulo"):
+        retornar 27;
+    si kw_igual(src, ini, len, "ent64"):
+        retornar 28;
+    si kw_igual(src, ini, len, "nat8"):
+        retornar 29;
+    si kw_igual(src, ini, len, "carac"):
+        retornar 30;
+    si kw_igual(src, ini, len, "logico") || kw_igual(src, ini, len, "lógico"):
+        retornar 31;
+    si kw_igual(src, ini, len, "texto"):
+        retornar 32;
+    si kw_igual(src, ini, len, "puntero"):
+        retornar 33;
+    si kw_igual(src, ini, len, "dir"):
+        retornar 36;
+    si kw_igual(src, ini, len, "real64"):
+        retornar 37;
+    si kw_igual(src, ini, len, "para"):
+        retornar 38;
+    si kw_igual(src, ini, len, "ent8"):
+        retornar 40;
+    si kw_igual(src, ini, len, "ent16"):
+        retornar 41;
+    si kw_igual(src, ini, len, "ent32"):
+        retornar 42;
+    si kw_igual(src, ini, len, "nat16"):
+        retornar 43;
+    si kw_igual(src, ini, len, "nat32"):
+        retornar 44;
+    si kw_igual(src, ini, len, "nat64"):
+        retornar 45;
+    si kw_igual(src, ini, len, "real32"):
+        retornar 46;
+    si kw_igual(src, ini, len, "estructura"):
+        retornar 47;
+    si kw_igual(src, ini, len, "enumeracion") || kw_igual(src, ini, len, "enumeración"):
+        retornar 96;
+    si kw_igual(src, ini, len, "segun") || kw_igual(src, ini, len, "según"):
+        retornar 97;
+    si kw_igual(src, ini, len, "caso"):
+        retornar 98;
+    si kw_igual(src, ini, len, "defecto"):
+        retornar 99;
+    si kw_igual(src, ini, len, "union") || kw_igual(src, ini, len, "unión"):
+        retornar 100;
+    retornar 3;

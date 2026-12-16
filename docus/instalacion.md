@@ -1,6 +1,8 @@
 # Guía de instalación (Linux y Windows) y gestor `paynal`
 
-**Paynal** es el gestor de paquetes oficial de Proyecto Huitzilopochtli (equivalente a `pip` para descargar e instalar el compilador `xochiquetzal`/`xochi` y los códices `tenoch`, `uxmal`, `chichen`, `chacmultun` y `ejemplos` directamente desde GitHub en la rama `main`).
+**Paynal** es el gestor de paquetes oficial de Proyecto Huitzilopochtli (equivalente a `pip` para descargar e instalar el compilador `xochiquetzal`/`xochi` y los códices `tenoch`, `uxmal`, `chichen`, `chacmultun`, `texcoco`, `ejemplos` y `escritorio` directamente desde GitHub en la rama `main`).
+
+El catálogo oficial se lee dinámicamente desde [amaxcali.txt](../amaxcali.txt) en GitHub (con respaldo local si no hay conexión).
 
 El flujo recomendado es **instalar Paynal primero** y desde ahí descargar el compilador y las librerías que necesites.
 
@@ -25,20 +27,24 @@ sudo apt install nasm binutils curl tar
 
 ### Instalar Paynal y el entorno base (un comando)
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Denisovich728/Huizilopochtli/main/extras/sistema/instalar_huitzilopochtli.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Denisovich728/Huitzilopochtli/main/extras/sistema/instalar_huitzilopochtli.sh | bash
 ```
 Esto descarga `paynal`, instala el núcleo (`compilador` + `tenoch`) en `~/.huitzilopochtli` y crea los enlaces `paynal` y `xochi` en `~/.local/bin`.
 
 ### Instalar librerías (códices) adicionales con `paynal`
 ```bash
-paynal listar                 # Ver paquetes disponibles y estado local
-paynal instalar uxmal         # Códice GUI (Wayland nativo + X11 + Win32)
-paynal instalar chichen       # Códice de red (TCP, DNS, reloj)
-paynal instalar chacmultun    # Códice de multihilos y candados
-paynal instalar ejemplos      # Ejemplos 01..41
-paynal instalar todos         # Instala compilador + todos los códices + ejemplos
-paynal actualizar             # Actualiza todos los paquetes instalados
-paynal quitar uxmal           # Elimina un códice opcional
+paynal listar                          # Ver paquetes y versiones disponibles (amaxcali.txt)
+paynal instalar uxmal                  # Códice GUI (Wayland nativo + X11 + Win32)
+paynal instalar chichen                # Códice de red (TCP, UDP, TLS, DNS, reloj)
+paynal instalar chacmultun             # Códice de multihilos y candados
+paynal instalar texcoco                # Códice de estructuras de datos (lista, mapa, json)
+paynal instalar ejemplos               # Ejemplos numerados (.hu)
+paynal instalar todo reciente          # Instala todo y activa la versión más reciente del compilador
+paynal instalar compilador v0.16       # Instala el compilador y fija la versión v0.16
+paynal versiones                       # Lista versiones archivadas del compilador
+paynal usar v0.17                      # Cambia la versión activa del compilador (o 'reciente')
+paynal actualizar                      # Actualiza todos los paquetes instalados
+paynal quitar uxmal                    # Elimina un códice opcional
 ```
 
 ### Instalar icono `.hu` y resaltado de sintaxis en tus IDEs (automático)
@@ -61,18 +67,17 @@ Este script instala automáticamente:
 
 ### Instalar Paynal en PowerShell (un comando)
 ```powershell
-irm https://raw.githubusercontent.com/Denisovich728/Huizilopochtli/main/extras/sistema/instalar_huitzilopochtli.ps1 | iex
+irm https://raw.githubusercontent.com/Denisovich728/Huitzilopochtli/main/extras/sistema/instalar_huitzilopochtli.ps1 | iex
 ```
 Esto descarga [paynal.ps1](../paynal.ps1) en `%USERPROFILE%\.huitzilopochtli`, lo agrega al `PATH` del usuario y te permite instalar módulos igual que en Linux:
 
 ```powershell
 paynal listar
-paynal instalar compilador
-paynal instalar tenoch
-paynal instalar uxmal
-paynal instalar chichen
-paynal instalar chacmultun
-paynal instalar todos
+paynal instalar compilador reciente
+paynal instalar texcoco
+paynal instalar todo reciente
+paynal versiones
+paynal usar v0.17
 ```
 
 ### Compilar un programa en Windows con `xochiquetzal.exe`

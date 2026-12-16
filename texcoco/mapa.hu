@@ -1,0 +1,144 @@
+# Códice texcoco.mapa — Tabla hash (texto -> ent64) con direccionamiento abierto
+codice<tenoch.memoria>;
+codice<tenoch.texto>;
+
+publico estructura Mapa:
+    claves: puntero ent64;
+    valores: puntero ent64;
+    tam: ent64;
+    cap: ent64;
+
+funcion hash_texto(s: texto) -> nat64:
+    variable h: nat64 = 14695981039346656037;
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        h = h ^ nat64(ent64(s[i]));
+        h = h * 1099511628211;
+        i += 1;
+    retornar h;
+
+funcion dup_texto(s: texto) -> texto:
+    variable n: ent64 = texto.cuentaletra(s);
+    variable buf: texto = memoria.damebloque(n + 1);
+    memoria.copialoya(buf, s, n + 1);
+    retornar buf;
+
+funcion buscar_ranura(claves: puntero ent64, cap: ent64, clave: texto) -> ent64:
+    variable h: nat64 = hash_texto(clave);
+    variable idx: ent64 = ent64(h % nat64(cap));
+    variable primera_tumba: ent64 = -1;
+    variable pasos: ent64 = 0;
+    mientras pasos < cap:
+        variable c: ent64 = claves[idx];
+        si c == 0:
+            si primera_tumba != -1:
+                retornar primera_tumba;
+            retornar idx;
+        si c == 1:
+            si primera_tumba == -1:
+                primera_tumba = idx;
+        sino:
+            si texto.comparaletra(texto(c), clave) == 0:
+                retornar idx;
+        idx = (idx + 1) % cap;
+        pasos += 1;
+    si primera_tumba != -1:
+        retornar primera_tumba;
+    retornar -1;
+
+funcion rehash(m: puntero Mapa, ncap: ent64):
+    variable nclaves: puntero ent64 = memoria.damebloque(ncap * 8);
+    variable nvals: puntero ent64 = memoria.damebloque(ncap * 8);
+    memoria.llenaloya(nclaves, 0, ncap * 8);
+    memoria.llenaloya(nvals, 0, ncap * 8);
+    variable i: ent64 = 0;
+    variable cl_v: puntero ent64 = m[0].claves;
+    variable vl_v: puntero ent64 = m[0].valores;
+    mientras i < m[0].cap:
+        variable c: ent64 = cl_v[i];
+        si c > 1:
+            variable pos: ent64 = buscar_ranura(nclaves, ncap, texto(c));
+            nclaves[pos] = c;
+            nvals[pos] = vl_v[i];
+        i += 1;
+    memoria.adiosbloque(m[0].claves);
+    memoria.adiosbloque(m[0].valores);
+    m[0].claves = nclaves;
+    m[0].valores = nvals;
+    m[0].cap = ncap;
+
+publico funcion crear(cap_ini: ent64) -> puntero Mapa:
+    variable c: ent64 = cap_ini;
+    si c < 16:
+        c = 16;
+    variable m: puntero Mapa = memoria.damebloque(32);
+    m[0].claves = memoria.damebloque(c * 8);
+    m[0].valores = memoria.damebloque(c * 8);
+    memoria.llenaloya(m[0].claves, 0, c * 8);
+    memoria.llenaloya(m[0].valores, 0, c * 8);
+    m[0].tam = 0;
+    m[0].cap = c;
+    retornar m;
+
+publico funcion destruir(m: puntero Mapa):
+    si m == nulo:
+        retornar;
+    variable i: ent64 = 0;
+    variable cl_d: puntero ent64 = m[0].claves;
+    mientras i < m[0].cap:
+        variable c: ent64 = cl_d[i];
+        si c > 1:
+            memoria.adiosbloque(texto(c));
+        i += 1;
+    memoria.adiosbloque(m[0].claves);
+    memoria.adiosbloque(m[0].valores);
+    memoria.adiosbloque(m);
+
+publico funcion poner(m: puntero Mapa, clave: texto, valor: ent64):
+    si (m[0].tam + 1) * 10 >= m[0].cap * 7:
+        rehash(m, m[0].cap * 2);
+    variable pos: ent64 = buscar_ranura(m[0].claves, m[0].cap, clave);
+    variable cl: puntero ent64 = m[0].claves;
+    variable vl: puntero ent64 = m[0].valores;
+    si cl[pos] <= 1:
+        cl[pos] = ent64(dup_texto(clave));
+        m[0].tam += 1;
+    vl[pos] = valor;
+
+publico funcion tiene(m: puntero Mapa, clave: texto) -> ent64:
+    si m == nulo:
+        retornar 0;
+    variable pos: ent64 = buscar_ranura(m[0].claves, m[0].cap, clave);
+    variable cl_t: puntero ent64 = m[0].claves;
+    si pos >= 0 && cl_t[pos] > 1:
+        retornar 1;
+    retornar 0;
+
+publico funcion obtener(m: puntero Mapa, clave: texto) -> ent64:
+    si m == nulo:
+        retornar 0;
+    variable pos: ent64 = buscar_ranura(m[0].claves, m[0].cap, clave);
+    variable cl_o: puntero ent64 = m[0].claves;
+    variable vl_o: puntero ent64 = m[0].valores;
+    si pos >= 0 && cl_o[pos] > 1:
+        retornar vl_o[pos];
+    retornar 0;
+
+publico funcion eliminar(m: puntero Mapa, clave: texto) -> ent64:
+    si m == nulo:
+        retornar 0;
+    variable pos: ent64 = buscar_ranura(m[0].claves, m[0].cap, clave);
+    variable cl: puntero ent64 = m[0].claves;
+    variable vl: puntero ent64 = m[0].valores;
+    si pos >= 0 && cl[pos] > 1:
+        memoria.adiosbloque(texto(cl[pos]));
+        cl[pos] = 1;
+        vl[pos] = 0;
+        m[0].tam -= 1;
+        retornar 1;
+    retornar 0;
+
+publico funcion longitud(m: puntero Mapa) -> ent64:
+    si m == nulo:
+        retornar 0;
+    retornar m[0].tam;

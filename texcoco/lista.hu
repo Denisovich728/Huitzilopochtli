@@ -1,0 +1,64 @@
+# Códice texcoco.lista — Arreglo dinámico de enteros/punteros de 64 bits
+codice<tenoch.memoria>;
+
+publico estructura Lista:
+    datos: puntero ent64;
+    tam: ent64;
+    cap: ent64;
+
+publico funcion crear(cap_ini: ent64) -> puntero Lista:
+    variable cap_real: ent64 = cap_ini;
+    si cap_real < 4:
+        cap_real = 4;
+    variable l: puntero Lista = memoria.damebloque(24);
+    l[0].datos = memoria.damebloque(cap_real * 8);
+    l[0].tam = 0;
+    l[0].cap = cap_real;
+    retornar l;
+
+publico funcion destruir(l: puntero Lista):
+    si l == nulo:
+        retornar;
+    si l[0].datos != nulo:
+        memoria.adiosbloque(l[0].datos);
+    memoria.adiosbloque(l);
+
+publico funcion agregar(l: puntero Lista, val: ent64):
+    si l[0].tam >= l[0].cap:
+        variable ncap: ent64 = l[0].cap * 2;
+        variable nd: puntero ent64 = memoria.damebloque(ncap * 8);
+        memoria.copialoya(nd, l[0].datos, l[0].cap * 8);
+        memoria.adiosbloque(l[0].datos);
+        l[0].datos = nd;
+        l[0].cap = ncap;
+    variable d: puntero ent64 = l[0].datos;
+    d[l[0].tam] = val;
+    l[0].tam += 1;
+
+publico funcion obtener(l: puntero Lista, idx: ent64) -> ent64:
+    si idx < 0 || idx >= l[0].tam:
+        retornar 0;
+    variable d: puntero ent64 = l[0].datos;
+    retornar d[idx];
+
+publico funcion poner(l: puntero Lista, idx: ent64, val: ent64):
+    si idx < 0 || idx >= l[0].tam:
+        retornar;
+    variable d: puntero ent64 = l[0].datos;
+    d[idx] = val;
+
+publico funcion quitar_ultimo(l: puntero Lista) -> ent64:
+    si l[0].tam <= 0:
+        retornar 0;
+    l[0].tam -= 1;
+    variable d: puntero ent64 = l[0].datos;
+    retornar d[l[0].tam];
+
+publico funcion longitud(l: puntero Lista) -> ent64:
+    si l == nulo:
+        retornar 0;
+    retornar l[0].tam;
+
+publico funcion limpiar(l: puntero Lista):
+    si l != nulo:
+        l[0].tam = 0;

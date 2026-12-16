@@ -2,6 +2,25 @@
 
 Todos los cambios relevantes de **Proyecto Huitzilopochtli** y su compilador autocompilado **Xochiquetzal** se documentan en este archivo.
 
+## [v0.17] - 2026-12-16
+
+### Agregado
+- **Cierre de `tenoch` y ensamblador en línea (`asm`):**
+  - `tenoch.texto`: `cuentaletra`, `comparaletra`, `buscaletra`, `convierteaent`, `conviertealetra` (Linux y Win64).
+  - `tenoch.archivo`: `verificalo` (`access`/`GetFileAttributesA`) y `borralo` (`unlink`/`DeleteFileA`).
+  - Sentencia `asm("...");` para insertar instrucciones NASM directamente en el flujo de la función.
+- **Códice `texcoco`:** estructuras dinámicas `texcoco.lista` (`Lista`), `texcoco.mapa` (`Mapa` hash FNV-1a) y analizador `texcoco.json` (`JsonValor`).
+- **Paynal dinámico (`amaxcali.txt`):** catálogo remoto de paquetes, selección de versión del compilador (`instalar todo [reciente|vX.Y]`, `instalar compilador [reciente|vX.Y]`, `versiones`, `usar <reciente|vX.Y>`).
+- **Ejemplos y pruebas:** `ejemplos/44_tenoch_texto_archivo_asm.hu`, `ejemplos/45_texcoco_datos_json.hu` y sección 19 en `pruebas/probar_xochi.sh`.
+
+## [v0.16] - 2026-12-16
+
+### Agregado
+- **Constantes globales con expresiones y `real64`/`real32`:** evaluación en tiempo de compilación (`+ - * / % << >> & | ^`, paréntesis y referencias a constantes previas) y soporte de constantes reales con signo (`ejemplos/43_constantes_y_win64_ffi.hu`).
+- **Alineamiento automático de pila 16-byte en Win64 FFI:** todas las llamadas `externa funcion` (`0..12` parámetros) alinean `rsp` automáticamente para cumplir la ABI Win64 en instrucciones SIMD (`movaps`).
+- **Optimizador IR v2:** nuevas pasadas peephole (`push rax; pop rax`, `add/sub rax, 0`, `mov rax, rax`).
+- **`chichen` completo:** UDP y timeouts en `chichen.red`, paridad completa en `chichen.red_win` (DNS `resolver`, `ahora_ms`, UDP y timeouts), y cliente HTTPS/TLS `chichen.tls` sobre `libssl` (`ejemplos/42_chichen_udp_https.hu`).
+
 ## [v0.15] - 2026-12-15
 
 ### Agregado

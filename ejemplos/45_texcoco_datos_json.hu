@@ -1,0 +1,41 @@
+# Ejemplo 45: Codice texcoco (lista, mapa y json)
+codice<tenoch.consola>;
+codice<texcoco.lista>;
+codice<texcoco.mapa>;
+codice<texcoco.json>;
+
+funcion principal() -> ent64:
+    variable l: puntero Lista = lista.crear(4);
+    lista.agregar(l, 10);
+    lista.agregar(l, 20);
+    lista.agregar(l, 30);
+    consola.escribir("Lista[1]=");
+    consola.escribir_ent(lista.obtener(l, 1));
+    consola.escribir(" len=");
+    consola.escribir_ent(lista.longitud(l));
+    consola.escribir("\n");
+    lista.destruir(l);
+
+    variable m: puntero Mapa = mapa.crear(16);
+    mapa.poner(m, "ciudad", 1325);
+    mapa.poner(m, "version", 17);
+    consola.escribir("Mapa ciudad=");
+    consola.escribir_ent(mapa.obtener(m, "ciudad"));
+    consola.escribir(" tiene_v=");
+    consola.escribir_ent(mapa.tiene(m, "version"));
+    consola.escribir("\n");
+    mapa.destruir(m);
+
+    variable src: texto = "{\"proyecto\":\"Huitzilopochtli\",\"version\":17,\"activo\":true,\"codices\":[\"tenoch\",\"texcoco\"]}";
+    variable root: puntero JsonValor = json.analizar(src);
+    consola.escribir("JSON proyecto=");
+    consola.escribir(json.como_texto(json.campo(root, "proyecto")));
+    consola.escribir(" version=");
+    consola.escribir_ent(json.como_ent(json.campo(root, "version")));
+    consola.escribir(" activo=");
+    consola.escribir_ent(json.como_logico(json.campo(root, "activo")));
+    consola.escribir(" codex1=");
+    consola.escribir(json.como_texto(json.elem(json.campo(root, "codices"), 1)));
+    consola.escribir("\n");
+    json.destruir(root);
+    retornar 0;

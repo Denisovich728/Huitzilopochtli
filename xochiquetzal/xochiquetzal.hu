@@ -60,6 +60,8 @@ global cglob_ini: ent64[4096];
 global cglob_len: ent64[4096];
 global cglob_val: ent64[4096];
 global cglob_tipo: ent64[4096];
+global cglob_ftok: ent64[4096];
+global cglob_fneg: ent64[4096];
 global num_cglob: ent64 = 0;
 global est_regs_usados: ent64 = 0;
 
@@ -188,6 +190,13 @@ global usa_tecla: ent64 = 0;
 global usa_dormir: ent64 = 0;
 global usa_quees: ent64 = 0;
 global usa_term: ent64 = 0;
+global usa_arch_verif: ent64 = 0;
+global usa_arch_borra: ent64 = 0;
+global usa_txt_len: ent64 = 0;
+global usa_txt_cmp: ent64 = 0;
+global usa_txt_bus: ent64 = 0;
+global usa_txt_aent: ent64 = 0;
+global usa_txt_alet: ent64 = 0;
 
 global ruta_fuente: texto = nulo;
 global cod_mods: ent64 = 0;
@@ -1035,8 +1044,86 @@ funcion esperar_nombre():
         error_tok("se esperaba un nombre de identificador");
 
 # Palabras del lenguaje que este compilador todavia no implementa
+funcion eval_cglob_prim() -> ent64:
+    si tt() == 52:
+        avanzar();
+        variable v: ent64 = eval_cglob_expr();
+        esperar(53);
+        retornar v;
+    si tt() == 70:
+        avanzar();
+        retornar -eval_cglob_prim();
+    si tt() == 85:
+        avanzar();
+        retornar ~eval_cglob_prim();
+    si tt() == 4 || tt() == 6:
+        variable v: ent64 = tok_val[idx_tok];
+        avanzar();
+        retornar v;
+    si tt() == 25:
+        avanzar();
+        retornar 1;
+    si tt() == 26:
+        avanzar();
+        retornar 0;
+    si tt() == 3:
+        variable ci: ent64 = buscar_cglob(tok_ini[idx_tok], tok_len[idx_tok]);
+        si ci != -1 && es_flotante(cglob_tipo[ci]) == 0:
+            avanzar();
+            retornar cglob_val[ci];
+    error_tok("el valor de una constante global debe ser una expresión constante entera");
+    retornar 0;
+
+funcion eval_cglob_mul() -> ent64:
+    variable v: ent64 = eval_cglob_prim();
+    mientras tt() == 71 || tt() == 72 || tt() == 73:
+        variable op: ent64 = tt();
+        avanzar();
+        variable d: ent64 = eval_cglob_prim();
+        si op == 71:
+            v = v * d;
+        sino_si op == 72:
+            si d == 0:
+                error_tok("división entre cero en constante global");
+            v = v / d;
+        sino:
+            si d == 0:
+                error_tok("módulo entre cero en constante global");
+            v = v % d;
+    retornar v;
+
+funcion eval_cglob_sum() -> ent64:
+    variable v: ent64 = eval_cglob_mul();
+    mientras tt() == 69 || tt() == 70:
+        variable op: ent64 = tt();
+        avanzar();
+        variable d: ent64 = eval_cglob_mul();
+        si op == 69:
+            v = v + d;
+        sino:
+            v = v - d;
+    retornar v;
+
+funcion eval_cglob_expr() -> ent64:
+    variable v: ent64 = eval_cglob_sum();
+    mientras tt() == 81 || tt() == 82 || tt() == 77 || tt() == 78 || tt() == 79:
+        variable op: ent64 = tt();
+        avanzar();
+        variable d: ent64 = eval_cglob_sum();
+        si op == 81:
+            v = v << d;
+        sino_si op == 82:
+            v = v >> d;
+        sino_si op == 77:
+            v = v & d;
+        sino_si op == 78:
+            v = v | d;
+        sino:
+            v = v ^ d;
+    retornar v;
+
 funcion es_pendiente(ini: ent64, len: ent64) -> logico:
-    retornar rango_igual_cstr(ini, len, "arena") || rango_igual_cstr(ini, len, "asm");
+    retornar rango_igual_cstr(ini, len, "arena");
 
 # Cuenta argumentos desde el token actual, que sigue a '('
 funcion contar_args() -> ent64:
@@ -1097,7 +1184,7 @@ funcion aridad_modulo(mb: ent64, ini: ent64, len: ent64) -> ent64:
         si rango_igual_cstr(ini, len, "escribelo"):
             retornar 2;
         si rango_igual_cstr(ini, len, "verificalo") || rango_igual_cstr(ini, len, "borralo"):
-            retornar -1;
+            retornar 1;
     si mb == 8:
         si rango_igual_cstr(ini, len, "creaarena") || rango_igual_cstr(ini, len, "terminaarena") || rango_igual_cstr(ini, len, "damebloque") || rango_igual_cstr(ini, len, "adiosbloque"):
             retornar 1;
@@ -1113,8 +1200,10 @@ funcion aridad_modulo(mb: ent64, ini: ent64, len: ent64) -> ent64:
         si rango_igual_cstr(ini, len, "potencia"):
             retornar 2;
     si mb == 32:
-        si rango_igual_cstr(ini, len, "cuentaletra") || rango_igual_cstr(ini, len, "comparaletra") || rango_igual_cstr(ini, len, "buscaletra") || rango_igual_cstr(ini, len, "conviertealetra") || rango_igual_cstr(ini, len, "convierteaent"):
-            retornar -1;
+        si rango_igual_cstr(ini, len, "cuentaletra") || rango_igual_cstr(ini, len, "conviertealetra") || rango_igual_cstr(ini, len, "convierteaent"):
+            retornar 1;
+        si rango_igual_cstr(ini, len, "comparaletra") || rango_igual_cstr(ini, len, "buscaletra"):
+            retornar 2;
     retornar -2;
 
 # Llamada modulo.funcion(args); token actual = el '.'
@@ -1157,7 +1246,7 @@ funcion parse_llamada_modulo(n_ini: ent64, n_len: ent64):
     sino_si ar == 0:
         llamada_sin_args(m_ini, m_len);
     sino_si ar == 2:
-        llamada_escribelo();
+        llamada_dos_args(m_ini, m_len);
     sino:
         llamada_un_arg(m_ini, m_len);
 
@@ -1190,7 +1279,7 @@ funcion llamada_sin_args(m_ini: ent64, m_len: ent64):
         em_texto("    call rt_consola_leer_carac\n");
     em_shadow_post();
 
-funcion llamada_escribelo():
+funcion llamada_dos_args(m_ini: ent64, m_len: ent64):
     parse_expr();
     exigir_puntero();
     esperar(58);
@@ -1203,8 +1292,15 @@ funcion llamada_escribelo():
     sino:
         em_texto("    mov rsi, rax\n    pop rdi\n");
     em_shadow_pre();
-    usa_arch_esc = 1;
-    em_texto("    call rt_arch_escribelo\n");
+    si rango_igual_cstr(m_ini, m_len, "comparaletra"):
+        usa_txt_cmp = 1;
+        em_texto("    call rt_txt_comparaletra\n");
+    sino_si rango_igual_cstr(m_ini, m_len, "buscaletra"):
+        usa_txt_bus = 1;
+        em_texto("    call rt_txt_buscaletra\n");
+    sino:
+        usa_arch_esc = 1;
+        em_texto("    call rt_arch_escribelo\n");
     em_shadow_post();
     tipo_expr = 0;
 
@@ -1221,7 +1317,7 @@ funcion llamada_un_arg(m_ini: ent64, m_len: ent64):
         tipo_expr = 0;
         retornar;
     variable es_nat: ent64 = 0;
-    si rango_igual_cstr(m_ini, m_len, "escribir") || rango_igual_cstr(m_ini, m_len, "leelo") || rango_igual_cstr(m_ini, m_len, "quees"):
+    si rango_igual_cstr(m_ini, m_len, "escribir") || rango_igual_cstr(m_ini, m_len, "leelo") || rango_igual_cstr(m_ini, m_len, "verificalo") || rango_igual_cstr(m_ini, m_len, "borralo") || rango_igual_cstr(m_ini, m_len, "cuentaletra") || rango_igual_cstr(m_ini, m_len, "convierteaent") || rango_igual_cstr(m_ini, m_len, "quees"):
         exigir_puntero();
     sino_si rango_igual_cstr(m_ini, m_len, "escribir_ent") && tipo_expr == 9:
         es_nat = 1;
@@ -1247,6 +1343,21 @@ funcion llamada_un_arg(m_ini: ent64, m_len: ent64):
     sino_si rango_igual_cstr(m_ini, m_len, "leelo"):
         usa_arch_leelo = 1;
         em_texto("    call rt_arch_leelo\n");
+    sino_si rango_igual_cstr(m_ini, m_len, "verificalo"):
+        usa_arch_verif = 1;
+        em_texto("    call rt_arch_verificalo\n");
+    sino_si rango_igual_cstr(m_ini, m_len, "borralo"):
+        usa_arch_borra = 1;
+        em_texto("    call rt_arch_borralo\n");
+    sino_si rango_igual_cstr(m_ini, m_len, "cuentaletra"):
+        usa_txt_len = 1;
+        em_texto("    call rt_txt_cuentaletra\n");
+    sino_si rango_igual_cstr(m_ini, m_len, "convierteaent"):
+        usa_txt_aent = 1;
+        em_texto("    call rt_txt_convierteaent\n");
+    sino_si rango_igual_cstr(m_ini, m_len, "conviertealetra"):
+        usa_txt_alet = 1;
+        em_texto("    call rt_txt_conviertealetra\n");
     sino_si rango_igual_cstr(m_ini, m_len, "dormir_ms"):
         usa_dormir = 1;
         em_texto("    call rt_sis_dormir_ms\n");
@@ -1565,7 +1676,7 @@ funcion nombre_tipo(t: ent64) -> texto:
         retornar "logico";
     si t == 1 || t == 11:
         retornar "real64";
-    si t == 3:
+    si t == 3 || (t == 32 && tt_sig() == 59):
         retornar "ent8";
     si t == 4:
         retornar "ent16";
@@ -1724,7 +1835,7 @@ funcion exigir_puntero():
 
 # Trunca rax al ancho de su tipo y lo vuelve a extender
 funcion normalizar(t: ent64):
-    si t == 3:
+    si t == 3 || (t == 32 && tt_sig() == 59):
         em_texto("    movsx rax, al\n");
     sino_si t == 4:
         em_texto("    movsx rax, ax\n");
@@ -2499,7 +2610,7 @@ funcion parse_primario():
         em_texto("    xor rax, rax\n");
         avanzar();
         retornar;
-    si tipo_de_token(t) != -1 && t != 32:
+    si tipo_de_token(t) != -1 && (t != 32 || tt_sig() == 52):
         avanzar();
         esperar(52);
         parse_expr();
@@ -2527,7 +2638,7 @@ funcion parse_primario():
         parse_expr();
         esperar(53);
         retornar;
-    si t == 3:
+    si t == 3 || (t == 32 && tt_sig() == 59):
         parse_nombre();
         retornar;
     error_tok("error de sintaxis");
@@ -2706,6 +2817,28 @@ funcion parse_nombre():
         retornar;
     variable ci: ent64 = buscar_cglob(n_ini, n_len);
     si ci != -1:
+        si cglob_ftok[ci] != -1:
+            variable ftk: ent64 = cglob_ftok[ci];
+            variable cid: ent64 = 0;
+            si tok_tipo[ftk] == 7:
+                cid = registrar_cte(tok_ini[ftk], tok_len[ftk], 0);
+            sino:
+                cid = registrar_cte(0, 0, tok_val[ftk]);
+            si cglob_tipo[ci] == 10:
+                cte_32[cid] = 1;
+                em_texto("    movss xmm0, [rel flt_");
+            sino:
+                em_texto("    movsd xmm0, [rel flt_");
+            em_ent(cid);
+            em_texto("]\n");
+            si cglob_fneg[ci] == 1:
+                si cglob_tipo[ci] == 10:
+                    em_texto("    movd eax, xmm0\n    btc eax, 31\n    movd xmm0, eax\n");
+                sino:
+                    em_texto("    movq rax, xmm0\n    btc rax, 63\n    movq xmm0, rax\n");
+            tipo_expr = cglob_tipo[ci];
+            sucio = 0;
+            retornar;
         variable cv: ent64 = cglob_val[ci];
         si cv == 0:
             em_texto("    xor eax, eax\n");
@@ -2817,6 +2950,9 @@ funcion em_preparar_args_pila(nargs: ent64) -> ent64:
 funcion parse_llamada_func_idx(fj: ent64, n_ini: ent64, n_len: ent64):
     si contar_args() != func_npar[fj]:
         error_prev("número de argumentos incorrecto en", n_ini, n_len);
+    variable es_win_ext: ent64 = 0;
+    si func_ext[fj] == 1 && destino_win == 1:
+        es_win_ext = 1;
     si opt_activo == 1 && func_npar[fj] == 1:
         parse_expr();
         convertir_a(func_ptipo[fj * 12]);
@@ -2826,11 +2962,15 @@ funcion parse_llamada_func_idx(fj: ent64, n_ini: ent64, n_len: ent64):
             em_texto("    movq rax, xmm0\n");
         esperar(53);
         em_poner_arg0();
+        si es_win_ext == 1:
+            em_texto("    mov r10, rsp\n    and rsp, -16\n    sub rsp, 8\n    push r10\n");
         em_shadow_pre();
         em_texto("    call ");
         em_nombre_func(fj);
         em_nl();
         em_shadow_post();
+        si es_win_ext == 1:
+            em_texto("    pop rsp\n");
         tipo_expr = func_rtipo[fj];
         sucio = 0;
         retornar;
@@ -2848,6 +2988,59 @@ funcion parse_llamada_func_idx(fj: ent64, n_ini: ent64, n_len: ent64):
         si tt() != 53:
             esperar(58);
     esperar(53);
+    si es_win_ext == 1:
+        si nargs <= 4:
+            variable limpiar_w: ent64 = em_preparar_args_pila(nargs);
+            em_texto("    mov r10, rsp\n    and rsp, -16\n    sub rsp, 8\n    push r10\n");
+            em_shadow_pre();
+            em_texto("    call ");
+            em_nombre_func(fj);
+            em_nl();
+            em_shadow_post();
+            em_texto("    pop rsp\n");
+        sino:
+            variable n_stk_w: ent64 = nargs - 4;
+            variable pad_w: ent64 = 0;
+            si (n_stk_w % 2) == 0:
+                pad_w = 8;
+            em_texto("    mov r10, rsp\n    and rsp, -16\n");
+            si pad_w > 0:
+                em_texto("    sub rsp, 8\n");
+            em_texto("    push r10\n");
+            variable jw: ent64 = nargs - 1;
+            mientras jw >= 4:
+                em_texto("    mov rax, [r10 + ");
+                em_ent((nargs - 1 - jw) * 8);
+                em_texto("]\n    push rax\n");
+                jw -= 1;
+            variable kw: ent64 = 0;
+            mientras kw < 4:
+                variable off_w: ent64 = (nargs - 1 - kw) * 8;
+                si kw == 0:
+                    em_texto("    mov rcx");
+                sino_si kw == 1:
+                    em_texto("    mov rdx");
+                sino_si kw == 2:
+                    em_texto("    mov r8");
+                sino:
+                    em_texto("    mov r9");
+                em_texto(", [r10 + ");
+                em_ent(off_w);
+                em_texto("]\n");
+                kw += 1;
+            em_shadow_pre();
+            em_texto("    call ");
+            em_nombre_func(fj);
+            em_nl();
+            em_shadow_post();
+            em_texto("    add rsp, ");
+            em_ent(n_stk_w * 8);
+            em_texto("\n    pop rsp\n    add rsp, ");
+            em_ent(nargs * 8);
+            em_nl();
+        tipo_expr = func_rtipo[fj];
+        sucio = 0;
+        retornar;
     variable limpiar_rsp: ent64 = em_preparar_args_pila(nargs);
     em_shadow_pre();
     em_texto("    call ");
@@ -3994,6 +4187,34 @@ funcion parse_sentencia():
     si t == 3 && rango_igual_cstr(tok_ini[idx_tok], tok_len[idx_tok], "al_salir"):
         parse_al_salir();
         retornar;
+    si t == 3 && rango_igual_cstr(tok_ini[idx_tok], tok_len[idx_tok], "asm") && tt_sig() == 52:
+        avanzar();
+        esperar(52);
+        si tt() != 5:
+            error_tok("asm() espera un literal de texto");
+        variable ini_a: ent64 = tok_ini[idx_tok];
+        variable len_a: ent64 = tok_len[idx_tok];
+        avanzar();
+        esperar(53);
+        esperar(51);
+        em_texto("    ");
+        variable j_a: ent64 = 0;
+        mientras j_a < len_a:
+            variable b_a: carac = fuente_src[ini_a + j_a];
+            si b_a == '\\' && (j_a + 1) < len_a:
+                j_a += 1;
+                variable e_a: carac = fuente_src[ini_a + j_a];
+                si e_a == 'n':
+                    em_texto("\n    ");
+                sino_si e_a == 't':
+                    em_texto("\t");
+                sino:
+                    em_rango(ini_a + j_a, 1);
+            sino:
+                em_rango(ini_a + j_a, 1);
+            j_a += 1;
+        em_nl();
+        retornar;
     si t == 3 && es_pendiente(tok_ini[idx_tok], tok_len[idx_tok]):
         si buscar_local_idx(tok_ini[idx_tok], tok_len[idx_tok]) == -1 && buscar_global(tok_ini[idx_tok], tok_len[idx_tok]) == -1:
             error_tok("aún no está implementado en Xochiquetzal:");
@@ -4056,7 +4277,7 @@ funcion preescanear_funcion(pos_ini: ent64, pos_fin: ent64) -> ent64:
                 num_dir += 1;
         si tok_tipo[i] == 3 && tok_tipo[i + 1] == 52:
             func_hace_call = 1;
-        si tok_tipo[i] == 3 && tok_tipo[i + 1] == 59:
+        si (tok_tipo[i] == 3 || tok_tipo[i] == 32) && tok_tipo[i + 1] == 59:
             func_hace_call = 1;
         i += 1;
 
@@ -4307,6 +4528,13 @@ funcion optimizar_funcion_ir(fn_ini: ent64):
                         variable ll: ent64 = ir_len[i];
                         variable ji: ent64 = ir_ini[j];
                         variable jl: ent64 = ir_len[j];
+                        # push rax ; pop rax -> eliminar ambas
+                        si ir_igual(li, ll, "    push rax") && ir_igual(ji, jl, "    pop rax"):
+                            ir_vivo[i] = 0;
+                            ir_vivo[j] = 0;
+                            cambio = 1;
+                            i += 1;
+                            continuar;
                         # mov rax, r1X ; mov r1X, rax -> eliminar segunda
                         si ll == 16 && jl == 16 && ir_es_prefijo(li, ll, "    mov rax, r1") && ir_es_prefijo(ji, jl, "    mov r1"):
                             si buf_ir[li + 15] == buf_ir[ji + 10] && buf_ir[ji + 11] == ',' && buf_ir[ji + 13] == 'r' && buf_ir[ji + 14] == 'a' && buf_ir[ji + 15] == 'x':
@@ -4332,6 +4560,13 @@ funcion optimizar_funcion_ir(fn_ini: ent64):
                                 buf_ir[li + 10] = buf_ir[ji + 10];
                                 ir_vivo[j] = 0;
                                 cambio = 1;
+                # add rax, 0 / sub rax, 0 / mov rax, rax -> eliminar
+                si ir_vivo[i] == 1 && ir_op[i] == 5:
+                    variable ni: ent64 = ir_ini[i];
+                    variable nl: ent64 = ir_len[i];
+                    si ir_igual(ni, nl, "    add rax, 0") || ir_igual(ni, nl, "    sub rax, 0") || ir_igual(ni, nl, "    mov rax, rax"):
+                        ir_vivo[i] = 0;
+                        cambio = 1;
                 i += 1;
 
     si ver_ir == 1:
@@ -4672,6 +4907,56 @@ funcion emitir_runtime_y_datos():
         sino:
             em_texto("rt_arch_escribelo:\n    push rbx\n    push r12\n    mov r12, rsi\n    mov rax, 2\n    mov rsi, 0x241\n    mov rdx, 420\n    syscall\n    test rax, rax\n    js .err_ewl\n    mov rbx, rax\n    xor rdx, rdx\n.len_ewl:\n    cmp byte [r12 + rdx], 0\n    je .wr_ewl\n    inc rdx\n    jmp .len_ewl\n.wr_ewl:\n    mov rax, 1\n    mov rdi, rbx\n    mov rsi, r12\n    syscall\n    push rax\n    mov rax, 3\n    mov rdi, rbx\n    syscall\n    pop rax\n    test rax, rax\n    js .err_ewl\n    xor rax, rax\n    pop r12\n    pop rbx\n    ret\n.err_ewl:\n    mov rax, -1\n    pop r12\n    pop rbx\n    ret\n\n");
 
+    si usa_arch_verif == 1:
+        si destino_win == 1:
+            em_texto("extern GetFileAttributesA\nrt_arch_verificalo:\n    push rbp\n    mov rbp, rsp\n    and rsp, -16\n    sub rsp, 32\n    call GetFileAttributesA\n    cmp eax, -1\n    je .no_vw\n    mov rax, 1\n    jmp .fin_vw\n.no_vw:\n    xor rax, rax\n.fin_vw:\n    mov rsp, rbp\n    pop rbp\n    ret\n\n");
+        sino:
+            em_texto("rt_arch_verificalo:\n    mov rax, 21\n    xor esi, esi\n    syscall\n    test rax, rax\n    jnz .no_vl\n    mov rax, 1\n    ret\n.no_vl:\n    xor rax, rax\n    ret\n\n");
+
+    si usa_arch_borra == 1:
+        si destino_win == 1:
+            em_texto("extern DeleteFileA\nrt_arch_borralo:\n    push rbp\n    mov rbp, rsp\n    and rsp, -16\n    sub rsp, 32\n    call DeleteFileA\n    test eax, eax\n    jz .err_bw\n    xor rax, rax\n    jmp .fin_bw\n.err_bw:\n    mov rax, -1\n.fin_bw:\n    mov rsp, rbp\n    pop rbp\n    ret\n\n");
+        sino:
+            em_texto("rt_arch_borralo:\n    mov rax, 87\n    syscall\n    test rax, rax\n    js .err_bl\n    xor rax, rax\n    ret\n.err_bl:\n    mov rax, -1\n    ret\n\n");
+
+    si usa_txt_len == 1:
+        si destino_win == 1:
+            em_texto("rt_txt_cuentaletra:\n    xor rax, rax\n.loop_clw:\n    cmp byte [rcx + rax], 0\n    je .fin_clw\n    inc rax\n    jmp .loop_clw\n.fin_clw:\n    ret\n\n");
+        sino:
+            em_texto("rt_txt_cuentaletra:\n    xor rax, rax\n.loop_cll:\n    cmp byte [rdi + rax], 0\n    je .fin_cll\n    inc rax\n    jmp .loop_cll\n.fin_cll:\n    ret\n\n");
+
+    si usa_txt_cmp == 1:
+        si destino_win == 1:
+            em_texto("rt_txt_comparaletra:\n    xor r8, r8\n.loop_cmpw:\n    movzx eax, byte [rcx + r8]\n    movzx r9d, byte [rdx + r8]\n    cmp al, r9b\n    jne .diff_cmpw\n    test al, al\n    jz .eq_cmpw\n    inc r8\n    jmp .loop_cmpw\n.diff_cmpw:\n    sub rax, r9\n    ret\n.eq_cmpw:\n    xor rax, rax\n    ret\n\n");
+        sino:
+            em_texto("rt_txt_comparaletra:\n    xor r8, r8\n.loop_cmpl:\n    movzx eax, byte [rdi + r8]\n    movzx edx, byte [rsi + r8]\n    cmp al, dl\n    jne .diff_cmpl\n    test al, al\n    jz .eq_cmpl\n    inc r8\n    jmp .loop_cmpl\n.diff_cmpl:\n    sub rax, rdx\n    ret\n.eq_cmpl:\n    xor rax, rax\n    ret\n\n");
+
+    si usa_txt_bus == 1:
+        si destino_win == 1:
+            em_texto("rt_txt_buscaletra:\n    cmp byte [rdx], 0\n    jne .nv_blw\n    xor rax, rax\n    ret\n.nv_blw:\n    xor r8, r8\n.out_blw:\n    mov al, [rcx + r8]\n    test al, al\n    jz .nf_blw\n    xor r9, r9\n.in_blw:\n    mov r10b, [rdx + r9]\n    test r10b, r10b\n    jz .ok_blw\n    lea r11, [r8 + r9]\n    mov al, [rcx + r11]\n    cmp al, r10b\n    jne .sig_blw\n    inc r9\n    jmp .in_blw\n.sig_blw:\n    inc r8\n    jmp .out_blw\n.ok_blw:\n    mov rax, r8\n    ret\n.nf_blw:\n    mov rax, -1\n    ret\n\n");
+        sino:
+            em_texto("rt_txt_buscaletra:\n    cmp byte [rsi], 0\n    jne .nv_bll\n    xor rax, rax\n    ret\n.nv_bll:\n    xor r8, r8\n.out_bll:\n    mov al, [rdi + r8]\n    test al, al\n    jz .nf_bll\n    xor r9, r9\n.in_bll:\n    mov dl, [rsi + r9]\n    test dl, dl\n    jz .ok_bll\n    lea r10, [r8 + r9]\n    mov al, [rdi + r10]\n    cmp al, dl\n    jne .sig_bll\n    inc r9\n    jmp .in_bll\n.sig_bll:\n    inc r8\n    jmp .out_bll\n.ok_bll:\n    mov rax, r8\n    ret\n.nf_bll:\n    mov rax, -1\n    ret\n\n");
+
+    si usa_txt_aent == 1:
+        si destino_win == 1:
+            em_texto("rt_txt_convierteaent:\n    push rsi\n    mov rsi, rcx\n");
+        sino:
+            em_texto("rt_txt_convierteaent:\n    mov rsi, rdi\n");
+        em_texto("    xor rax, rax\n    mov r8, 1\n.sp_ae:\n    mov cl, [rsi]\n    cmp cl, 32\n    je .av_ae\n    cmp cl, 9\n    je .av_ae\n    jmp .sig_ae\n.av_ae:\n    inc rsi\n    jmp .sp_ae\n.sig_ae:\n    cmp cl, 45\n    jne .mas_ae\n    mov r8, -1\n    inc rsi\n    jmp .dig_ae\n.mas_ae:\n    cmp cl, 43\n    jne .dig_ae\n    inc rsi\n.dig_ae:\n    mov cl, [rsi]\n    cmp cl, 48\n    jl .fin_ae\n    cmp cl, 57\n    jg .fin_ae\n    sub cl, 48\n    movzx rcx, cl\n    imul rax, rax, 10\n    add rax, rcx\n    inc rsi\n    jmp .dig_ae\n.fin_ae:\n    imul rax, r8\n");
+        si destino_win == 1:
+            em_texto("    pop rsi\n");
+        em_texto("    ret\n\n");
+
+    si usa_txt_alet == 1:
+        si destino_win == 1:
+            em_texto("rt_txt_conviertealetra:\n    push rsi\n    push rdi\n    mov rax, rcx\n");
+        sino:
+            em_texto("rt_txt_conviertealetra:\n    mov rax, rdi\n");
+        em_texto("    sub rsp, 40\n    xor r8, r8\n    test rax, rax\n    jns .pos_al\n    mov r8, 1\n    neg rax\n.pos_al:\n    lea rsi, [rsp + 32]\n    mov byte [rsi], 0\n    mov rcx, 10\n.dig_al:\n    xor rdx, rdx\n    div rcx\n    add dl, 48\n    dec rsi\n    mov [rsi], dl\n    test rax, rax\n    jnz .dig_al\n    test r8, r8\n    jz .cp_al\n    dec rsi\n    mov byte [rsi], 45\n.cp_al:\n    mov r9, [rel rt_pos_num]\n    cmp r9, 3968\n    jl .ok_al\n    xor r9, r9\n.ok_al:\n    lea rdi, [rel rt_buf_num]\n    add rdi, r9\n    mov r10, rdi\n.loop_al:\n    mov al, [rsi]\n    mov [rdi], al\n    inc rsi\n    inc rdi\n    inc r9\n    test al, al\n    jnz .loop_al\n    mov [rel rt_pos_num], r9\n    mov rax, r10\n    add rsp, 40\n");
+        si destino_win == 1:
+            em_texto("    pop rdi\n    pop rsi\n");
+        em_texto("    ret\n\n");
+
     si usa_tecla == 1:
         si destino_win == 1:
             em_texto("extern GetFileType\nextern PeekNamedPipe\nextern GetNumberOfConsoleInputEvents\nextern ReadConsoleInputA\nrt_consola_tecla:\n    push rbp\n    mov rbp, rsp\n    push rbx\n    and rsp, -16\n    sub rsp, 80\n    mov ecx, -10\n    call GetStdHandle\n    mov rbx, rax\n    mov rcx, rbx\n    call GetFileType\n    cmp eax, 2\n    je .consola_tw\n    cmp eax, 3\n    jne .leer_tw\n    mov rcx, rbx\n    xor rdx, rdx\n    xor r8d, r8d\n    xor r9d, r9d\n    lea rax, [rsp + 48]\n    mov [rsp + 32], rax\n    mov qword [rsp + 40], 0\n    call PeekNamedPipe\n    test eax, eax\n    jz .nada_tw\n    cmp dword [rsp + 48], 0\n    je .nada_tw\n.leer_tw:\n    mov rcx, rbx\n    lea rdx, [rsp + 56]\n    mov r8d, 1\n    lea r9, [rsp + 48]\n    mov qword [rsp + 32], 0\n    call ReadFile\n    test eax, eax\n    jz .nada_tw\n    cmp dword [rsp + 48], 0\n    je .nada_tw\n    movzx rax, byte [rsp + 56]\n    jmp .fin_tw\n.consola_tw:\n    mov rcx, rbx\n    lea rdx, [rsp + 48]\n    call GetNumberOfConsoleInputEvents\n    test eax, eax\n    jz .nada_tw\n    cmp dword [rsp + 48], 0\n    je .nada_tw\n    mov rcx, rbx\n    lea rdx, [rsp + 56]\n    mov r8d, 1\n    lea r9, [rsp + 48]\n    call ReadConsoleInputA\n    test eax, eax\n    jz .nada_tw\n    cmp word [rsp + 56], 1\n    jne .consola_tw\n    cmp dword [rsp + 60], 0\n    je .consola_tw\n    movzx rax, byte [rsp + 70]\n    test rax, rax\n    jz .consola_tw\n    cmp rax, 13\n    jne .fin_tw\n    mov rax, 10\n    jmp .fin_tw\n.nada_tw:\n    xor rax, rax\n.fin_tw:\n    mov rbx, [rbp - 8]\n    mov rsp, rbp\n    pop rbp\n    ret\n\n");
@@ -4784,7 +5069,7 @@ funcion emitir_runtime_y_datos():
             i += 1;
 
     variable hay_data: ent64 = 0;
-    variable hay_bss: ent64 = usa_sis_args + usa_arch_leelo + usa_arch_esc + usa_llin;
+    variable hay_bss: ent64 = usa_sis_args + usa_arch_leelo + usa_arch_esc + usa_llin + usa_txt_alet;
     variable g: ent64 = 0;
     mientras g < num_glob:
         si glob_usada[g] == 1:
@@ -4834,6 +5119,8 @@ funcion emitir_runtime_y_datos():
             em_texto("    rt_buf_in: resb 8192\n    rt_pos_in: resq 1\n");
         si usa_arch_leelo == 1 || usa_arch_esc == 1:
             em_texto("    rt_buf_arch: resb 524288\n    rt_arch_io: resd 1\n");
+        si usa_txt_alet == 1:
+            em_texto("    rt_buf_num: resb 4096\n    rt_pos_num: resq 1\n");
         g = 0;
         mientras g < num_glob:
             si glob_usada[g] == 1 && (glob_es_arr[g] == 1 || glob_tipo[g] >= 100):
@@ -4897,7 +5184,7 @@ funcion ejecutar_purga():
             fi += 1;
     cur_mod = 0;
 
-global copia: ent64[24];
+global copia: ent64[32];
 
 # Una funcion sin uso tambien debe ser valida: se analiza y se deshace su salida
 funcion revisar_funcion(f_idx: ent64):
@@ -4923,6 +5210,13 @@ funcion revisar_funcion(f_idx: ent64):
     copia[19] = usa_pot;
     copia[20] = usa_pot_ent;
     copia[21] = usa_mem;
+    copia[22] = usa_arch_verif;
+    copia[23] = usa_arch_borra;
+    copia[24] = usa_txt_len;
+    copia[25] = usa_txt_cmp;
+    copia[26] = usa_txt_bus;
+    copia[27] = usa_txt_aent;
+    copia[28] = usa_txt_alet;
     parse_funcion(f_idx);
     emisor_asm.poner_pos(copia[0]);
     num_cad = copia[1];
@@ -4946,6 +5240,13 @@ funcion revisar_funcion(f_idx: ent64):
     usa_pot = copia[19];
     usa_pot_ent = copia[20];
     usa_mem = copia[21];
+    usa_arch_verif = copia[22];
+    usa_arch_borra = copia[23];
+    usa_txt_len = copia[24];
+    usa_txt_cmp = copia[25];
+    usa_txt_bus = copia[26];
+    usa_txt_aent = copia[27];
+    usa_txt_alet = copia[28];
 
 # Tipo de un parametro o retorno segun su primer token (puntero y texto son 0)
 funcion tipo_de_firma(tk: ent64) -> ent64:
@@ -4992,6 +5293,13 @@ funcion compilar_programa():
     usa_pot = 0;
     usa_pot_ent = 0;
     usa_mem = 0;
+    usa_arch_verif = 0;
+    usa_arch_borra = 0;
+    usa_txt_len = 0;
+    usa_txt_cmp = 0;
+    usa_txt_bus = 0;
+    usa_txt_aent = 0;
+    usa_txt_alet = 0;
     num_dif = 0;
     en_diferido = 0;
     fun_tipo = 0;
@@ -5424,32 +5732,31 @@ funcion compilar_programa():
             avanzar();
             esperar(50);
             saltar_tipo();
-            si tp_es_arr == 1 || tp_tipo >= 100 || es_flotante(tp_tipo) == 1:
-                error_tok("una constante global debe ser de tipo entero, carac o logico");
+            si tp_es_arr == 1 || tp_tipo >= 100:
+                error_tok("una constante global debe ser de tipo entero, real, carac o logico");
             esperar(66);
-            variable cg_sig: ent64 = 1;
-            si tt() == 70:
-                cg_sig = -1;
-                avanzar();
             variable cg_val: ent64 = 0;
-            si tt() == 4 || tt() == 6:
-                cg_val = tok_val[idx_tok] * cg_sig;
-            sino_si tt() == 25:
-                cg_val = 1;
-            sino_si tt() == 26:
-                cg_val = 0;
-            sino_si tt() == 3 && buscar_cglob(tok_ini[idx_tok], tok_len[idx_tok]) != -1:
-                cg_val = cglob_val[buscar_cglob(tok_ini[idx_tok], tok_len[idx_tok])] * cg_sig;
+            variable cg_ftok: ent64 = -1;
+            variable cg_fneg: ent64 = 0;
+            si es_flotante(tp_tipo) == 1:
+                si tt() == 70:
+                    cg_fneg = 1;
+                    avanzar();
+                si tt() != 4 && tt() != 7:
+                    error_tok("el valor de una constante global real debe ser un número");
+                cg_ftok = idx_tok;
+                avanzar();
             sino:
-                error_tok("el valor de una constante global debe ser una constante entera");
-            si cabe_literal(tp_tipo, cg_val) == 0:
-                error_no_cabe(cg_val, tp_tipo);
-            avanzar();
+                cg_val = eval_cglob_expr();
+                si cabe_literal(tp_tipo, cg_val) == 0:
+                    error_no_cabe(cg_val, tp_tipo);
             esperar(51);
             cglob_ini[num_cglob] = cg_ini;
             cglob_len[num_cglob] = cg_len;
             cglob_val[num_cglob] = cg_val;
             cglob_tipo[num_cglob] = tp_tipo;
+            cglob_ftok[num_cglob] = cg_ftok;
+            cglob_fneg[num_cglob] = cg_fneg;
             num_cglob += 1;
             prox_exp = 0;
         sino:

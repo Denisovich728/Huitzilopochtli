@@ -9,6 +9,7 @@ códice<tenoch.sistema>;          # Solo sistema
 códice<tenoch.archivo>;          # Solo archivos
 códice<tenoch.memoria>;          # Solo memoria
 códice<tenoch.mate>;             # Solo matemáticas
+códice<tenoch.texto>;            # Solo cadenas de texto
 ```
 
 Solo las rutinas realmente invocadas entran al binario final (**La Purga**).
@@ -48,8 +49,8 @@ Solo las rutinas realmente invocadas entran al binario final (**La Purga**).
 | --- | --- | --- |
 | `leelo` | `archivo.leelo(ruta: texto) -> texto` | Lee el archivo completo a memoria; `nulo` si falla |
 | `escribelo` | `archivo.escribelo(ruta: texto, contenido: texto) -> ent64` | Escribe/sobrescribe archivo; `0` si éxito |
-
-*(Pendientes de implementación en v1: `archivo.verificalo` y `archivo.borralo`.)*
+| `verificalo` | `archivo.verificalo(ruta: texto) -> ent64` | Devuelve `1` si el archivo existe, `0` si no |
+| `borralo` | `archivo.borralo(ruta: texto) -> ent64` | Elimina el archivo; devuelve `0` si éxito, `-1` si falla |
 
 ---
 
@@ -77,4 +78,14 @@ Solo las rutinas realmente invocadas entran al binario final (**La Purga**).
 | `maximo` | `mate.maximo(a, b)` | Máximo entre dos enteros o dos reales |
 | `potencia` | `mate.potencia(base, exp)` | Potencia entera o real |
 
-*(Pendiente de implementación: `tenoch.texto`.)*
+---
+
+## `tenoch.texto` — Utilidades de cadenas terminadas en `\0`
+
+| Función | Firma / Uso | Descripción |
+| --- | --- | --- |
+| `cuentaletra` | `texto.cuentaletra(s: texto) -> ent64` | Longitud de la cadena (sin `\0`) |
+| `comparaletra` | `texto.comparaletra(a: texto, b: texto) -> ent64` | `0` si son iguales, `< 0` si `a < b`, `> 0` si `a > b` |
+| `buscaletra` | `texto.buscaletra(pajar: texto, aguja: texto) -> ent64` | Índice base-0 de `aguja` en `pajar`, o `-1` si no aparece |
+| `convierteaent` | `texto.convierteaent(s: texto) -> ent64` | Convierte texto decimal con signo a `ent64` |
+| `conviertealetra` | `texto.conviertealetra(n: ent64) -> texto` | Convierte `ent64` a cadena decimal en búfer interno |

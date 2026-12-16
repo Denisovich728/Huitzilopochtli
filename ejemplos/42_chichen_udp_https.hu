@@ -1,0 +1,42 @@
+# Ejemplo 42: UDP loopback con timeout + cliente HTTPS/TLS real (chichen.red + chichen.tls)
+
+códice<tenoch.consola>;
+códice<chichen.red>;
+códice<chichen.tls>;
+
+función principal() -> ent64:
+    si !red.iniciar():
+        retornar 1;
+
+    # 1. Prueba UDP loopback con timeout configurado
+    variable srv: ent64 = red.udp_abrir(18431);
+    variable cli: ent64 = red.udp_abrir(0);
+    si srv < 0 || cli < 0:
+        consola.escribir("Error UDP\n");
+        retornar 1;
+
+    red.establecer_timeout(srv, 1500);
+    red.udp_enviar_texto(cli, "127.0.0.1", 18431, "UDP_OK");
+    variable ubuf: carac[64];
+    variable un: ent64 = red.udp_recibir(srv, dir(ubuf), 64);
+    si un > 0:
+        consola.escribir(dir(ubuf));
+        consola.escribir("\n");
+    red.cerrar(cli);
+    red.cerrar(srv);
+
+    # 2. Petición HTTPS real con TLS (SNI + OpenSSL)
+    variable resp: carac[1024];
+    variable rn: ent64 = tls.https_get("example.com", "/", dir(resp), 1024);
+    si rn > 0:
+        variable i: ent64 = 0;
+        mientras i < rn && resp[i] != '\r' && resp[i] != '\n':
+            i += 1;
+        resp[i] = '\0';
+        consola.escribir(dir(resp));
+        consola.escribir("\n");
+    sino:
+        consola.escribir("HTTPS sin respuesta\n");
+
+    red.finalizar();
+    retornar 0;

@@ -1,0 +1,16 @@
+version: v0.17
+fecha: 2026-12-16T00:38:57-06:00
+nota: Fase 4: Amaxcali/Paynal versionado, tenoch.texto, archivo.verificalo/borralo, asm en línea y códice texcoco
+tamanos:
+ 230027 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.17/xochiquetzal.hu
+1010475 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.17/xochiquetzal_linux.asm
+1111692 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.17/xochiquetzal_windows.asm
+ 164952 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.17/xochiquetzal_linux
+ 183808 /mnt/Ardent-Prayer/Proyecto Huitzilopochtli/xochiquetzal/versiones/v0.17/xochiquetzal_windows.exe
+2700954 total
+sha256:
+f6dc6d5fdc7c1921ae7546026f649728d9a1cc525d3611d0251a2e65229d5057  xochiquetzal.hu
+94b66164c0ea9237b029057a1ccab2d00e5ee72f685fb1232a930dd8c3fcc5fc  xochiquetzal_linux.asm
+8e3eddb3ad471ca19c3b172a4ae48d3fea97ebd14e196127d3a4ac6d6051f85f  xochiquetzal_windows.asm
+eb81f6ba4b38976a64cf7530052149810118dde78a27d7fd417ca32d9f552c55  xochiquetzal_linux
+915cf6e52d98da9b994533b40d75b4019c9b7b8d20b7a4f32efbbec74cfb988d  xochiquetzal_windows.exe

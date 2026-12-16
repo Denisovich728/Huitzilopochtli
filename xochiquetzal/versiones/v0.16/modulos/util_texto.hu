@@ -1,0 +1,82 @@
+# Módulo caja negra: utilidades de texto, UTF-8 y crecimiento dinámico de tablas
+
+codice<tenoch.consola>;
+codice<tenoch.sistema>;
+codice<tenoch.memoria>;
+
+publico funcion crecer_carac(p: puntero carac, viejo: ent64, nuevo: ent64) -> puntero carac:
+    variable np: puntero carac = memoria.damebloque(nuevo);
+    si np == nulo:
+        consola.escribir("Error: sin memoria al ampliar búfer\n");
+        sistema.terminalo(1);
+    si p != nulo && viejo > 0:
+        memoria.copialoya(np, p, viejo);
+        memoria.adiosbloque(p);
+    retornar np;
+
+publico funcion crecer_ent64(p: puntero ent64, viejo: ent64, nuevo: ent64) -> puntero ent64:
+    variable np: puntero ent64 = memoria.damebloque(nuevo * 8);
+    si np == nulo:
+        consola.escribir("Error: sin memoria al ampliar tabla\n");
+        sistema.terminalo(1);
+    si p != nulo && viejo > 0:
+        memoria.copialoya(np, p, viejo * 8);
+        memoria.adiosbloque(p);
+    retornar np;
+
+publico funcion longitud_texto(s: texto) -> ent64:
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        i += 1;
+    retornar i;
+
+publico funcion texto_igual(a: texto, b: texto) -> logico:
+    variable i: ent64 = 0;
+    mientras a[i] != '\0' && b[i] != '\0':
+        si a[i] != b[i]:
+            retornar falso;
+        i += 1;
+    retornar a[i] == b[i];
+
+publico funcion es_digito(c: carac) -> logico:
+    retornar c >= '0' && c <= '9';
+
+publico funcion es_letra(c: carac) -> logico:
+    retornar (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+
+publico funcion es_ident(c: carac) -> logico:
+    retornar es_letra(c) || es_digito(c);
+
+publico funcion len_letra_utf8(src: texto, i: ent64, n: ent64) -> ent64:
+    si es_letra(src[i]):
+        retornar 1;
+    variable b0: ent64 = ent64(src[i]);
+    si b0 == 195 && (i + 1) < n:
+        variable b1: ent64 = ent64(src[i + 1]);
+        si b1 >= 128 && b1 <= 191 && b1 != 151 && b1 != 183:
+            retornar 2;
+    si (b0 == 196 || b0 == 197) && (i + 1) < n:
+        variable b1: ent64 = ent64(src[i + 1]);
+        si b1 >= 128 && b1 <= 191:
+            retornar 2;
+    retornar 0;
+
+publico funcion len_utf8_car(src: texto, i: ent64, n: ent64) -> ent64:
+    variable b0: ent64 = ent64(src[i]);
+    si b0 >= 240 && (i + 3) < n:
+        retornar 4;
+    si b0 >= 224 && (i + 2) < n:
+        retornar 3;
+    si b0 >= 192 && (i + 1) < n:
+        retornar 2;
+    retornar 1;
+
+publico funcion valor_digito(c: carac) -> ent64:
+    variable v: ent64 = ent64(c);
+    si v >= 48 && v <= 57:
+        retornar v - 48;
+    si v >= 65 && v <= 70:
+        retornar v - 55;
+    si v >= 97 && v <= 102:
+        retornar v - 87;
+    retornar -1;

@@ -1,13 +1,15 @@
 # Códice chichen.red — Red TCP nativa para Linux (POSIX sockets / libc)
 
 externa funcion socket(dom: ent64, tipo: ent64, proto: ent64) -> ent64;
-externa funcion setsockopt(fd: ent64, nivel: ent64, opt: ent64, val: puntero ent32, lon: ent64) -> ent64;
+externa funcion setsockopt(fd: ent64, nivel: ent64, opt: ent64, val: puntero nat8, lon: ent64) -> ent64;
 externa funcion bind(fd: ent64, addr: puntero nat8, lon: ent64) -> ent64;
 externa funcion listen(fd: ent64, backlog: ent64) -> ent64;
 externa funcion accept(fd: ent64, addr: puntero nat8, lon: puntero ent32) -> ent64;
 externa funcion connect(fd: ent64, addr: puntero nat8, lon: ent64) -> ent64;
 externa funcion send(sock: ent64, buf: texto, lon: ent64, flags: ent64) -> ent64;
 externa funcion recv(sock: ent64, buf: puntero carac, lon: ent64, flags: ent64) -> ent64;
+externa funcion sendto(sock: ent64, buf: texto, lon: ent64, flags: ent64, addr: puntero nat8, alen: ent64) -> ent64;
+externa funcion recvfrom(sock: ent64, buf: puntero carac, lon: ent64, flags: ent64, addr: puntero nat8, alen: puntero ent32) -> ent64;
 externa funcion close(fd: ent64) -> ent64;
 externa funcion getaddrinfo(node: texto, service: texto, hints: puntero ent32, res: puntero ent64) -> ent64;
 externa funcion freeaddrinfo(res: ent64);
@@ -77,7 +79,11 @@ publico funcion escuchar(puerto: ent64) -> ent64:
     si fd < 0:
         retornar -1;
     # SOL_SOCKET = 1, SO_REUSEADDR = 2
-    variable opt: ent32 = 1;
+    variable opt: nat8[4];
+    opt[0] = 1;
+    opt[1] = 0;
+    opt[2] = 0;
+    opt[3] = 0;
     setsockopt(fd, 1, 2, dir(opt), 4);
     si c_int(bind(fd, dir(sa), 16)) < 0:
         close(fd);
@@ -191,3 +197,61 @@ publico funcion resolver(host: texto, ip_out: puntero carac) -> logico:
     pos = escribir_octeto(ip_out, pos, ent64(sa[7]));
     ip_out[pos] = '\0';
     retornar verdadero;
+
+publico funcion establecer_timeout(sock: ent64, ms: ent64) -> logico:
+    si sock < 0 || ms < 0:
+        retornar falso;
+    variable tv: nat8[16];
+    variable seg: ent64 = ms / 1000;
+    variable useg: ent64 = (ms % 1000) * 1000;
+    para i en 0..8:
+        tv[i] = nat8((seg >> (i * 8)) & 255);
+        tv[8 + i] = nat8((useg >> (i * 8)) & 255);
+    # SOL_SOCKET = 1, SO_RCVTIMEO = 20, SO_SNDTIMEO = 21
+    variable r1: ent64 = c_int(setsockopt(sock, 1, 20, dir(tv), 16));
+    variable r2: ent64 = c_int(setsockopt(sock, 1, 21, dir(tv), 16));
+    retornar r1 == 0 && r2 == 0;
+
+publico funcion udp_abrir(puerto: ent64) -> ent64:
+    # AF_INET = 2, SOCK_DGRAM = 2, IPPROTO_UDP = 0
+    variable fd: ent64 = c_int(socket(2, 2, 0));
+    si fd < 0:
+        retornar -1;
+    si puerto > 0:
+        variable opt: nat8[4];
+        opt[0] = 1;
+        opt[1] = 0;
+        opt[2] = 0;
+        opt[3] = 0;
+        setsockopt(fd, 1, 2, dir(opt), 4);
+        variable sa: nat8[16];
+        si !llenar_sockaddr(dir(sa), nulo, puerto):
+            close(fd);
+            retornar -1;
+        si c_int(bind(fd, dir(sa), 16)) < 0:
+            close(fd);
+            retornar -1;
+    retornar fd;
+
+publico funcion udp_enviar(sock: ent64, ip: texto, puerto: ent64, datos: texto, lon: ent64) -> ent64:
+    si sock < 0 || ip == nulo || datos == nulo || lon < 0:
+        retornar -1;
+    variable sa: nat8[16];
+    si !llenar_sockaddr(dir(sa), ip, puerto):
+        retornar -1;
+    retornar sendto(sock, datos, lon, 0, dir(sa), 16);
+
+publico funcion udp_enviar_texto(sock: ent64, ip: texto, puerto: ent64, s: texto) -> ent64:
+    si s == nulo:
+        retornar -1;
+    retornar udp_enviar(sock, ip, puerto, s, lon_texto_red(s));
+
+publico funcion udp_recibir(sock: ent64, buf: puntero carac, max_bytes: ent64) -> ent64:
+    si sock < 0 || buf == nulo:
+        retornar -1;
+    si max_bytes <= 0:
+        retornar 0;
+    variable n: ent64 = recvfrom(sock, buf, max_bytes - 1, 0, nulo, nulo);
+    si n >= 0:
+        buf[n] = '\0';
+    retornar n;

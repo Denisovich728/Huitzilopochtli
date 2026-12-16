@@ -1,0 +1,223 @@
+# Códice texcoco.json — Analizador JSON ligero sobre texcoco.lista y texcoco.mapa
+codice<tenoch.memoria>;
+codice<tenoch.texto>;
+codice<texcoco.lista>;
+codice<texcoco.mapa>;
+
+publico constante JSON_NULO: ent64 = 0;
+publico constante JSON_LOGICO: ent64 = 1;
+publico constante JSON_ENTERO: ent64 = 2;
+publico constante JSON_TEXTO: ent64 = 3;
+publico constante JSON_ARREGLO: ent64 = 4;
+publico constante JSON_OBJETO: ent64 = 5;
+
+publico estructura JsonValor:
+    tipo: ent64;
+    ent: ent64;
+    txt: texto;
+    arr: puntero Lista;
+    obj: puntero Mapa;
+
+estructura CursorJson:
+    src: texto;
+    pos: ent64;
+
+funcion nuevo_valor(t: ent64) -> puntero JsonValor:
+    variable v: puntero JsonValor = memoria.damebloque(40);
+    v[0].tipo = t;
+    v[0].ent = 0;
+    v[0].txt = nulo;
+    v[0].arr = nulo;
+    v[0].obj = nulo;
+    retornar v;
+
+funcion saltar_espacios(c: puntero CursorJson):
+    variable s: texto = c[0].src;
+    mientras s[c[0].pos] != '\0':
+        variable ch: ent64 = ent64(s[c[0].pos]);
+        si ch == 32 || ch == 9 || ch == 10 || ch == 13:
+            c[0].pos += 1;
+        sino:
+            romper;
+
+funcion parse_cadena_cruda(c: puntero CursorJson) -> texto:
+    variable s: texto = c[0].src;
+    c[0].pos += 1;
+    variable cap: ent64 = 64;
+    variable len: ent64 = 0;
+    variable buf: texto = memoria.damebloque(cap);
+    mientras s[c[0].pos] != '\0' && s[c[0].pos] != '"':
+        variable ch: carac = s[c[0].pos];
+        si ch == '\\' && s[c[0].pos + 1] != '\0':
+            c[0].pos += 1;
+            variable esc: carac = s[c[0].pos];
+            si esc == 'n':
+                ch = '\n';
+            sino_si esc == 't':
+                ch = '\t';
+            sino_si esc == 'r':
+                ch = carac(13);
+            sino:
+                ch = esc;
+        si len + 2 >= cap:
+            variable ncap: ent64 = cap * 2;
+            variable nbuf: texto = memoria.damebloque(ncap);
+            memoria.copialoya(nbuf, buf, cap);
+            memoria.adiosbloque(buf);
+            buf = nbuf;
+            cap = ncap;
+        buf[len] = ch;
+        len += 1;
+        c[0].pos += 1;
+    si s[c[0].pos] == '"':
+        c[0].pos += 1;
+    buf[len] = '\0';
+    retornar buf;
+
+funcion parse_valor(c: puntero CursorJson) -> puntero JsonValor:
+    saltar_espacios(c);
+    variable s: texto = c[0].src;
+    variable ch: carac = s[c[0].pos];
+    si ch == '\0':
+        retornar nulo;
+    si ch == '"':
+        variable v: puntero JsonValor = nuevo_valor(JSON_TEXTO);
+        v[0].txt = parse_cadena_cruda(c);
+        retornar v;
+    si ch == '{':
+        c[0].pos += 1;
+        variable vo: puntero JsonValor = nuevo_valor(JSON_OBJETO);
+        vo[0].obj = mapa.crear(16);
+        saltar_espacios(c);
+        si s[c[0].pos] == '}':
+            c[0].pos += 1;
+            retornar vo;
+        mientras s[c[0].pos] != '\0':
+            saltar_espacios(c);
+            si s[c[0].pos] != '"':
+                romper;
+            variable k: texto = parse_cadena_cruda(c);
+            saltar_espacios(c);
+            si s[c[0].pos] == ':':
+                c[0].pos += 1;
+            variable val: puntero JsonValor = parse_valor(c);
+            mapa.poner(vo[0].obj, k, ent64(val));
+            memoria.adiosbloque(k);
+            saltar_espacios(c);
+            si s[c[0].pos] == ',':
+                c[0].pos += 1;
+            sino_si s[c[0].pos] == '}':
+                c[0].pos += 1;
+                romper;
+            sino:
+                romper;
+        retornar vo;
+    si ch == '[':
+        c[0].pos += 1;
+        variable va: puntero JsonValor = nuevo_valor(JSON_ARREGLO);
+        va[0].arr = lista.crear(8);
+        saltar_espacios(c);
+        si s[c[0].pos] == ']':
+            c[0].pos += 1;
+            retornar va;
+        mientras s[c[0].pos] != '\0':
+            variable elem_v: puntero JsonValor = parse_valor(c);
+            lista.agregar(va[0].arr, ent64(elem_v));
+            saltar_espacios(c);
+            si s[c[0].pos] == ',':
+                c[0].pos += 1;
+            sino_si s[c[0].pos] == ']':
+                c[0].pos += 1;
+                romper;
+            sino:
+                romper;
+        retornar va;
+    si ch == 't':
+        c[0].pos += 4;
+        variable vt: puntero JsonValor = nuevo_valor(JSON_LOGICO);
+        vt[0].ent = 1;
+        retornar vt;
+    si ch == 'f':
+        c[0].pos += 5;
+        variable vf: puntero JsonValor = nuevo_valor(JSON_LOGICO);
+        vf[0].ent = 0;
+        retornar vf;
+    si ch == 'n':
+        c[0].pos += 4;
+        retornar nuevo_valor(JSON_NULO);
+    variable neg: ent64 = 1;
+    si ch == '-':
+        neg = -1;
+        c[0].pos += 1;
+    variable num: ent64 = 0;
+    mientras s[c[0].pos] >= '0' && s[c[0].pos] <= '9':
+        num = num * 10 + (ent64(s[c[0].pos]) - 48);
+        c[0].pos += 1;
+    si s[c[0].pos] == '.':
+        c[0].pos += 1;
+        mientras s[c[0].pos] >= '0' && s[c[0].pos] <= '9':
+            c[0].pos += 1;
+    variable vn: puntero JsonValor = nuevo_valor(JSON_ENTERO);
+    vn[0].ent = num * neg;
+    retornar vn;
+
+publico funcion analizar(src: texto) -> puntero JsonValor:
+    si src == nulo:
+        retornar nulo;
+    variable c: CursorJson;
+    c.src = src;
+    c.pos = 0;
+    retornar parse_valor(dir(c));
+
+publico funcion destruir(v: puntero JsonValor):
+    si v == nulo:
+        retornar;
+    si v[0].tipo == JSON_TEXTO && v[0].txt != nulo:
+        memoria.adiosbloque(v[0].txt);
+    sino_si v[0].tipo == JSON_ARREGLO && v[0].arr != nulo:
+        variable i: ent64 = 0;
+        variable n: ent64 = lista.longitud(v[0].arr);
+        mientras i < n:
+            variable sub_a: puntero JsonValor = lista.obtener(v[0].arr, i);
+            destruir(sub_a);
+            i += 1;
+        lista.destruir(v[0].arr);
+    sino_si v[0].tipo == JSON_OBJETO && v[0].obj != nulo:
+        variable m_obj: puntero Mapa = v[0].obj;
+        variable cl_o: puntero ent64 = m_obj[0].claves;
+        variable vl_o: puntero ent64 = m_obj[0].valores;
+        variable j: ent64 = 0;
+        mientras j < m_obj[0].cap:
+            si cl_o[j] > 1:
+                variable sub_o: puntero JsonValor = vl_o[j];
+                destruir(sub_o);
+            j += 1;
+        mapa.destruir(m_obj);
+    memoria.adiosbloque(v);
+
+publico funcion campo(v: puntero JsonValor, clave: texto) -> puntero JsonValor:
+    si v == nulo || v[0].tipo != JSON_OBJETO || v[0].obj == nulo:
+        retornar nulo;
+    variable r: puntero JsonValor = mapa.obtener(v[0].obj, clave);
+    retornar r;
+
+publico funcion elem(v: puntero JsonValor, idx: ent64) -> puntero JsonValor:
+    si v == nulo || v[0].tipo != JSON_ARREGLO || v[0].arr == nulo:
+        retornar nulo;
+    variable r: puntero JsonValor = lista.obtener(v[0].arr, idx);
+    retornar r;
+
+publico funcion como_ent(v: puntero JsonValor) -> ent64:
+    si v == nulo:
+        retornar 0;
+    retornar v[0].ent;
+
+publico funcion como_texto(v: puntero JsonValor) -> texto:
+    si v == nulo || v[0].tipo != JSON_TEXTO:
+        retornar "";
+    retornar v[0].txt;
+
+publico funcion como_logico(v: puntero JsonValor) -> ent64:
+    si v == nulo:
+        retornar 0;
+    retornar v[0].ent;
