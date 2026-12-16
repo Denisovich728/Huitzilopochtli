@@ -19,6 +19,41 @@ Lenguaje de programación compilado en español para arquitectura **x86-64** (Li
   - `chichen.red` / `chichen.red_win`: sockets TCP POSIX/Winsock2, resolución DNS IPv4 (`getaddrinfo`) y reloj monotónico (`ahora_ms`).
 - **Doble objetivo nativo:** generación de ensamblador NASM para `linux-x64` (ELF64) y `windows-x64` (PE64/Win64).
 
+## Muestras en ejecución
+
+<p align="center">
+  <img src="assets/demos/huitzilopochtli_terminal.svg" alt="Compilación y autocompilado de Huitzilopochtli en terminal" width="760" />
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/demos/huitzilopochtli_raycaster.gif" alt="Raycaster 3D DDA" width="100%" /><br />
+      <sub><strong>Raycaster 3D DDA</strong> (<code>ejemplos/38_raycaster_3d.hu</code>) — minimapa y pantalla completa</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/demos/huitzilopochtli_particulas.gif" alt="Estrés de 20,000 partículas en Wayland" width="100%" /><br />
+      <sub><strong>20,000 partículas en Wayland nativo</strong> (<code>ejemplos/40_particulas_wayland.hu</code>) — <code>wl_shm</code> sin <code>libX11</code></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/demos/huitzilopochtli_space_invaders.gif" alt="Space Invaders GUI" width="100%" /><br />
+      <sub><strong>Space Invaders</strong> (<code>ejemplos/37_space_invaders_gui.hu</code>) — escudos y 128 partículas</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/demos/huitzilopochtli_tetris.gif" alt="Tetris GUI con bot automático" width="100%" /><br />
+      <sub><strong>Tetris GUI</strong> (<code>ejemplos/36_tetris_gui.hu</code>) — pieza fantasma, <em>wall-kicks</em> y marcador</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="assets/demos/huitzilopochtli_snake.gif" alt="Snake GUI con bot automático" width="560" /><br />
+      <sub><strong>Snake GUI</strong> (<code>ejemplos/35_snake_gui.hu</code>) — interfaz nativa sobre <code>uxmal</code></sub>
+    </td>
+  </tr>
+</table>
+
 ## Requisitos
 
 - **Linux (`linux-x64`):** `bash`, `nasm`, `ld`. Para `uxmal.wayland` y `chichen.red` solo se requiere `libc`; para `uxmal.ventana` se requiere `libX11`.
