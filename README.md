@@ -81,18 +81,36 @@ Compila y ejecuta:
 
 Instalación directa desde GitHub (rama `main`):
 
+**Linux (`bash`):**
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Denisovich728/Huitzilopochtli/main/extras/sistema/instalar_huitzilopochtli.sh | bash
 ```
 
-Para instalar o actualizar códices individuales al estilo `pip`:
+**Windows (`PowerShell`):**
+```powershell
+irm https://raw.githubusercontent.com/Denisovich728/Huitzilopochtli/main/extras/sistema/instalar_huitzilopochtli.ps1 | iex
+```
+
+Para instalar o actualizar códices individuales al estilo `pip` (en Linux usa `./paynal` o `paynal`; en Windows usa `paynal` o `.\paynal.ps1`):
 
 ```bash
+# Linux (bash)
 ./paynal listar
 ./paynal instalar todo reciente
-./paynal instalar compilador v0.17
+./paynal instalar compilador v1.0
+./paynal versiones
 ./paynal usar reciente
 ./paynal actualizar
+```
+
+```powershell
+# Windows (PowerShell)
+paynal listar
+paynal instalar todo reciente
+paynal instalar compilador v1.0
+paynal versiones
+paynal usar reciente
+paynal actualizar
 ```
 
 ## Comandos principales de `./xochi`

@@ -32,6 +32,9 @@ Ejemplos:
 
 Variables opcionales:
   HUITZI_REPO=usuario/repo   HUITZI_RAMA=main
+
+En Windows (PowerShell), usa paynal.ps1 o el instalador:
+  irm https://raw.githubusercontent.com/${REPO}/${RAMA}/extras/sistema/instalar_huitzilopochtli.ps1 | iex
 EOF
 }
 

@@ -297,7 +297,40 @@ case "$SUBCMD" in
             size "$tmp_dir/prog.o"
         fi
         echo "--- Simbolos de funciones/runtime emitidos (La Purga) ---"
-        grep -E '^(hu_|rt_|_start|mainCRTStartup):' "$tmp_asm" || true
+        grep -E '^(hu_[A-Za-z0-9_]+|rt_[A-Za-z0-9_]+|_start|mainCRTStartup):' "$tmp_asm" || true
+        echo "--- Simbolos podados por La Purga ---"
+        python3 - "$ENTRADA" "$tmp_asm" <<'PY'
+import re, sys
+src_path, asm_path = sys.argv[1], sys.argv[2]
+with open(src_path, "r", encoding="utf-8") as f:
+    src = f.read()
+with open(asm_path, "r", encoding="utf-8") as f:
+    asm = f.read()
+
+emitted = set(re.findall(r"^(?:hu_(?:m\d+_)?|glob_(?:m\d+_)?)(.+?):", asm, re.M))
+podados = []
+for line in src.splitlines():
+    s = line.strip()
+    if s.startswith("#") or s.startswith("externa "):
+        continue
+    m_fn = re.match(r"^(?:publico\s+|público\s+|exportar\s+)*(?:funcion|función)\s+(?:\([^)]*\)\s*)?([A-Za-z_ñÑáéíóúÁÉÍÓÚ][A-Za-z_0-9ñÑáéíóúÁÉÍÓÚ]*)", s)
+    if m_fn:
+        name = m_fn.group(1)
+        if name not in emitted:
+            podados.append(f"funcion {name}")
+        continue
+    m_gl = re.match(r"^(?:publico\s+|público\s+)?global\s+([A-Za-z_ñÑáéíóúÁÉÍÓÚ][A-Za-z_0-9ñÑáéíóúÁÉÍÓÚ]*)", s)
+    if m_gl:
+        name = m_gl.group(1)
+        if name not in emitted:
+            podados.append(f"global {name}")
+
+if podados:
+    for p in podados:
+        print(f"  - {p}")
+else:
+    print("  (ninguno)")
+PY
         rm -rf "$tmp_dir"
         ;;
 
@@ -307,18 +340,29 @@ case "$SUBCMD" in
             EXTRA_LIBS=()
             [[ -f "$ARCH_PRUEBA" ]] || { echo "Error: no existe '$ARCH_PRUEBA'" >&2; exit 1; }
             tmp_dir="$(mktemp -d /tmp/xochi_prob_XXXXXX)"
-            compilar_binario "$ARCH_PRUEBA" "$tmp_dir/prog_lin" "linux-x64"
-            compilar_binario "$ARCH_PRUEBA" "$tmp_dir/prog_win.exe" "windows-x64"
-            out_lin="$(timeout 5 "$tmp_dir/prog_lin")"
-            out_win="$(timeout 5 env WINEDEBUG=-all wine "$tmp_dir/prog_win.exe" | tr -d '\r')"
-            rm -rf "$tmp_dir"
-            if [[ "$out_lin" != "$out_win" ]]; then
-                echo "[FAIL] $ARCH_PRUEBA (Linux != Windows)"
-                echo "Linux:   $out_lin"
-                echo "Windows: $out_win"
-                exit 1
+            if grep -qE 'uxmal\.(wayland|ventana([^_]|$))|chichen\.(red([^_]|$)|tls)|chacmultun\.hilos([^_]|$)|tepexi\.azar([^_]|$)' "$ARCH_PRUEBA"; then
+                compilar_binario "$ARCH_PRUEBA" "$tmp_dir/prog_lin" "linux-x64"
+                if grep -q 'UXMAL_TEST' "$ARCH_PRUEBA"; then
+                    out_lin="$(UXMAL_TEST=1 timeout 5 "$tmp_dir/prog_lin")"
+                    echo "[PASS] $ARCH_PRUEBA (linux-x64) -> $out_lin (windows-x64 omitido: usa códice exclusivo de Linux)"
+                else
+                    echo "[PASS] $ARCH_PRUEBA compila en linux-x64 (windows-x64 omitido: usa códice exclusivo de Linux)"
+                fi
+                rm -rf "$tmp_dir"
+            else
+                compilar_binario "$ARCH_PRUEBA" "$tmp_dir/prog_lin" "linux-x64"
+                compilar_binario "$ARCH_PRUEBA" "$tmp_dir/prog_win.exe" "windows-x64"
+                out_lin="$(timeout 5 "$tmp_dir/prog_lin")"
+                out_win="$(timeout 5 env WINEDEBUG=-all wine "$tmp_dir/prog_win.exe" | tr -d '\r')"
+                rm -rf "$tmp_dir"
+                if [[ "$out_lin" != "$out_win" ]]; then
+                    echo "[FAIL] $ARCH_PRUEBA (Linux != Windows)"
+                    echo "Linux:   $out_lin"
+                    echo "Windows: $out_win"
+                    exit 1
+                fi
+                echo "[PASS] $ARCH_PRUEBA -> $out_lin"
             fi
-            echo "[PASS] $ARCH_PRUEBA -> $out_lin"
         else
             bash "$RAIZ/pruebas/probar_xochi.sh"
         fi

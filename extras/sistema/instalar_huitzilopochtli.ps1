@@ -1,4 +1,4 @@
-# Instalador Paynal-first de Proyecto Huitzilopochtli para Windows (PowerShell)
+﻿# Instalador Paynal-first de Proyecto Huitzilopochtli para Windows (PowerShell)
 $ErrorActionPreference = "Stop"
 $Repo = if ($env:HUITZI_REPO) { $env:HUITZI_REPO } else { "Denisovich728/Huitzilopochtli" }
 $Rama = if ($env:HUITZI_RAMA) { $env:HUITZI_RAMA } else { "main" }
@@ -25,4 +25,4 @@ Write-Host "2/3 Instalando compilador y tenoch vía Paynal..."
 & powershell -NoProfile -ExecutionPolicy Bypass -File $PaynalPath instalar tenoch
 
 Write-Host "3/3 Instalación lista en $Destino"
-Write-Host "Abre una nueva terminal y usa: paynal instalar uxmal | chichen | chacmultun"
+Write-Host "Abre una nueva terminal y usa: paynal listar | paynal instalar todo reciente | paynal versiones | paynal usar v1.0"

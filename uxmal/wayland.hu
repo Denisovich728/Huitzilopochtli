@@ -67,6 +67,23 @@ global wl_shm_ptr: puntero nat32 = nulo;
 global wl_shm_tam: ent64 = 0;
 
 global wl_tecla_ult: ent64 = 0;
+global wl_clic_down: ent64 = 0;
+global wl_teclas_down: ent64[264];
+
+funcion wl_idx_tecla(tk: ent64) -> ent64:
+    si tk >= 0 && tk < 256:
+        retornar tk;
+    si tk >= 65361 && tk <= 65364:
+        retornar 256 + (tk - 65361);
+    si tk == 65480:
+        retornar 260;
+    si tk == 65293:
+        retornar 261;
+    retornar -1;
+
+funcion wl_limpiar_teclas():
+    para i en 0..264:
+        wl_teclas_down[i] = 0;
 global wl_clic_btn: ent64 = 0;
 global wl_raton_x: ent64 = 0;
 global wl_raton_y: ent64 = 0;
@@ -376,20 +393,35 @@ funcion wl_procesar_msg(off: ent64, obj: ent64, op: ent64, tam: ent64):
             si obj == wl_buf_ids[bi]:
                 wl_buf_busy[bi] = falso;
     sino_si wl_ptr_id != 0 && obj == wl_ptr_id:
-        si op == 2 && tam >= 20:
+        si op == 1:
+            wl_clic_down = 0;
+        sino_si op == 2 && tam >= 20:
             wl_raton_x = wl_get_i32(dir(wl_rx_buf), off + 12) >> 8;
             wl_raton_y = wl_get_i32(dir(wl_rx_buf), off + 16) >> 8;
         sino_si op == 3 && tam >= 24:
             variable btn: ent64 = wl_get_u32(dir(wl_rx_buf), off + 16);
             variable st: ent64 = wl_get_u32(dir(wl_rx_buf), off + 20);
-            si btn == 272 && st == 1:
-                wl_clic_btn = 1;
+            si btn == 272:
+                si st == 1:
+                    wl_clic_btn = 1;
+                    wl_clic_down = 1;
+                sino_si st == 0:
+                    wl_clic_down = 0;
     sino_si wl_kbd_id != 0 && obj == wl_kbd_id:
-        si op == 3 && tam >= 24:
+        si op == 2:
+            wl_limpiar_teclas();
+        sino_si op == 3 && tam >= 24:
             variable kc: ent64 = wl_get_u32(dir(wl_rx_buf), off + 16);
             variable st: ent64 = wl_get_u32(dir(wl_rx_buf), off + 20);
-            si st == 1:
-                wl_tecla_ult = wl_traducir_tecla(kc);
+            variable tk: ent64 = wl_traducir_tecla(kc);
+            variable idx_k: ent64 = wl_idx_tecla(tk);
+            si st == 1 || st == 2:
+                wl_tecla_ult = tk;
+                si idx_k >= 0:
+                    wl_teclas_down[idx_k] = 1;
+            sino_si st == 0:
+                si idx_k >= 0:
+                    wl_teclas_down[idx_k] = 0;
 
 funcion wl_bombear(timeout_ms: ent64):
     si wl_fd < 0:
@@ -480,7 +512,9 @@ publico funcion abrir(titulo: texto, ancho: ent64, alto: ent64) -> logico:
     wl_pend_w = 0;
     wl_pend_h = 0;
     wl_tecla_ult = 0;
+    wl_limpiar_teclas();
     wl_clic_btn = 0;
+    wl_clic_down = 0;
     wl_next_id = 4;
 
     # wl_display(1).get_registry(2) y sync(3)
@@ -537,8 +571,17 @@ publico funcion procesar_eventos() -> ent64:
 publico funcion tecla() -> ent64:
     retornar wl_tecla_ult;
 
+publico funcion tecla_presionada(codigo: ent64) -> logico:
+    variable idx_k: ent64 = wl_idx_tecla(codigo);
+    si idx_k >= 0 && wl_teclas_down[idx_k] != 0:
+        retornar verdadero;
+    retornar falso;
+
 publico funcion clic() -> ent64:
     retornar wl_clic_btn;
+
+publico funcion boton_presionado() -> logico:
+    retornar wl_clic_down != 0;
 
 publico funcion raton_x() -> ent64:
     retornar wl_raton_x;

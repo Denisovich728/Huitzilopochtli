@@ -1,0 +1,630 @@
+# Ejemplo 47: Raycaster 3D estilo Doom (movimiento fluido, pantalla completa, enemigos Z-buffer y arma)
+# Usa uxmal.wayland (triple búfer wl_shm en RAM, solo libc) y chichen.red (reloj monotónico).
+# Controles: W/S o Arriba/Abajo = mover, A/D = strafe, Izq/Der o Q/E = girar,
+#            Espacio o Clic = disparar, M = minimapa, F/F11 = pantalla completa, R = reiniciar, ESC = salir.
+# Ejecuta con: ./xochi ejecutemos ejemplos/47_raycaster_doom.hu
+
+códice<tenoch.consola>;
+códice<tenoch.sistema>;
+códice<tenoch.mate>;
+códice<uxmal.wayland>;
+códice<chichen.red>;
+
+constante VENT_W_INI: ent64 = 640;
+constante VENT_H_INI: ent64 = 440;
+constante HUD_H: ent64 = 48;
+constante MAPA_N: ent64 = 16;
+constante RAYOS: ent64 = 320;
+constante NUM_ENE: ent64 = 8;
+
+global cur_w: ent64 = 640;
+global cur_h: ent64 = 440;
+global vista_h: ent64 = 392;
+
+global mapa: ent64[256];
+global zbuf: real64[320];
+
+global pos_x: real64 = 2.5;
+global pos_y: real64 = 2.5;
+global dir_x: real64 = 1.0;
+global dir_y: real64 = 0.0;
+global plano_x: real64 = 0.0;
+global plano_y: real64 = 0.66;
+
+global salud: ent64 = 100;
+global municion: ent64 = 40;
+global bajas: ent64 = 0;
+global fase_paso: real64 = 0.0;
+global arma_retro: ent64 = 0;
+global arma_flash: ent64 = 0;
+global arma_cd: real64 = 0.0;
+global dano_flash: ent64 = 0;
+
+global ene_x: real64[8];
+global ene_y: real64[8];
+global ene_vida: ent64[8];
+global ene_vivo: ent64[8];
+global ene_hit: ent64[8];
+global ene_cd: real64[8];
+global ene_dist: real64[8];
+global ene_ord: ent64[8];
+
+global mostrar_mapa: lógico = verdadero;
+global fps_actual: ent64 = 60;
+
+función abs_r(v: real64) -> real64:
+    si v < 0.0:
+        retornar -v;
+    retornar v;
+
+función floor_ent(v: real64) -> ent64:
+    variable i: ent64 = ent64(v);
+    si real64(i) > v:
+        i -= 1;
+    retornar i;
+
+función poner_fila(fila: ent64, s: texto):
+    para c en 0..16:
+        variable ch: carac = s[c];
+        variable v: ent64 = 0;
+        si ch == '1':
+            v = 1;
+        sino_si ch == '2':
+            v = 2;
+        sino_si ch == '3':
+            v = 3;
+        sino_si ch == '4':
+            v = 4;
+        mapa[fila * 16 + c] = v;
+
+función iniciar_mapa():
+    poner_fila(0,  "1111111111111111");
+    poner_fila(1,  "1000001000000001");
+    poner_fila(2,  "1002001003300201");
+    poner_fila(3,  "1002000003000201");
+    poner_fila(4,  "1000001000000001");
+    poner_fila(5,  "1101111004440111");
+    poner_fila(6,  "1000000004040001");
+    poner_fila(7,  "1003002000000301");
+    poner_fila(8,  "1003002004040301");
+    poner_fila(9,  "1000000004440001");
+    poner_fila(10, "1110111000001101");
+    poner_fila(11, "1000000020200001");
+    poner_fila(12, "1022030000003301");
+    poner_fila(13, "1020030020200301");
+    poner_fila(14, "1000000000000001");
+    poner_fila(15, "1111111111111111");
+
+función celda_mapa(x: ent64, y: ent64) -> ent64:
+    si x < 0 || x >= MAPA_N || y < 0 || y >= MAPA_N:
+        retornar 1;
+    retornar mapa[y * MAPA_N + x];
+
+función sembrar_enemigo(i: ent64, x: real64, y: real64):
+    ene_x[i] = x;
+    ene_y[i] = y;
+    ene_vida[i] = 100;
+    ene_vivo[i] = 1;
+    ene_hit[i] = 0;
+    ene_cd[i] = 0.0;
+
+función reiniciar_juego():
+    pos_x = 2.5;
+    pos_y = 2.5;
+    dir_x = 1.0;
+    dir_y = 0.0;
+    plano_x = 0.0;
+    plano_y = 0.66;
+    salud = 100;
+    municion = 40;
+    bajas = 0;
+    fase_paso = 0.0;
+    arma_retro = 0;
+    arma_flash = 0;
+    arma_cd = 0.0;
+    dano_flash = 0;
+
+    sembrar_enemigo(0, 5.5, 3.5);
+    sembrar_enemigo(1, 8.5, 2.5);
+    sembrar_enemigo(2, 12.5, 4.5);
+    sembrar_enemigo(3, 10.5, 7.5);
+    sembrar_enemigo(4, 6.5, 8.5);
+    sembrar_enemigo(5, 3.5, 11.5);
+    sembrar_enemigo(6, 9.5, 12.5);
+    sembrar_enemigo(7, 13.5, 14.5);
+
+función rotar_rad(ang: real64):
+    variable a2: real64 = ang * ang;
+    variable c: real64 = 1.0 - a2 * 0.5 + (a2 * a2) * 0.041666;
+    variable s: real64 = ang - (ang * a2) * 0.166666;
+    variable ndx: real64 = dir_x * c - dir_y * s;
+    variable ndy: real64 = dir_x * s + dir_y * c;
+    dir_x = ndx;
+    dir_y = ndy;
+    variable npx: real64 = plano_x * c - plano_y * s;
+    variable npy: real64 = plano_x * s + plano_y * c;
+    plano_x = npx;
+    plano_y = npy;
+
+función mover_jugador(vx: real64, vy: real64):
+    variable margen: real64 = 0.25;
+    variable nx: real64 = pos_x + vx;
+    variable ny: real64 = pos_y + vy;
+
+    variable mx: ent64 = floor_ent(nx + margen);
+    si vx < 0.0:
+        mx = floor_ent(nx - margen);
+    si celda_mapa(mx, floor_ent(pos_y)) == 0:
+        pos_x = nx;
+
+    variable my: ent64 = floor_ent(ny + margen);
+    si vy < 0.0:
+        my = floor_ent(ny - margen);
+    si celda_mapa(floor_ent(pos_x), my) == 0:
+        pos_y = ny;
+
+función disparar():
+    si arma_cd > 0.0 || salud <= 0:
+        retornar;
+    si municion <= 0:
+        retornar;
+    municion -= 1;
+    arma_cd = 0.22;
+    arma_retro = 18;
+    arma_flash = 3;
+
+    variable inv_det: real64 = 1.0 / (plano_x * dir_y - dir_x * plano_y);
+    variable mejor_i: ent64 = -1;
+    variable mejor_dist: real64 = 9999.0;
+    variable z_centro: real64 = zbuf[RAYOS / 2];
+
+    para i en 0..NUM_ENE:
+        si ene_vivo[i] == 0:
+            continuar;
+        variable sx: real64 = ene_x[i] - pos_x;
+        variable sy: real64 = ene_y[i] - pos_y;
+        variable tx: real64 = inv_det * (dir_y * sx - dir_x * sy);
+        variable ty: real64 = inv_det * (-plano_y * sx + plano_x * sy);
+        si ty > 0.15 && ty < z_centro:
+            variable pan_x: real64 = (real64(cur_w) * 0.5) * (1.0 + tx / ty);
+            variable spr_w: real64 = (real64(vista_h) / ty) * 0.48;
+            si abs_r(pan_x - real64(cur_w) * 0.5) <= spr_w * 0.55 + 12.0:
+                si ty < mejor_dist:
+                    mejor_dist = ty;
+                    mejor_i = i;
+
+    si mejor_i >= 0:
+        ene_vida[mejor_i] -= 35;
+        ene_hit[mejor_i] = 4;
+        si ene_vida[mejor_i] <= 0:
+            ene_vivo[mejor_i] = 0;
+            bajas += 1;
+            municion += 3;
+
+función actualizar_enemigos(dt: real64):
+    para i en 0..NUM_ENE:
+        si ene_hit[i] > 0:
+            ene_hit[i] -= 1;
+        si ene_cd[i] > 0.0:
+            ene_cd[i] -= dt;
+        si ene_vivo[i] == 0:
+            continuar;
+
+        variable dx: real64 = pos_x - ene_x[i];
+        variable dy: real64 = pos_y - ene_y[i];
+        variable d2: real64 = dx * dx + dy * dy;
+        si d2 < 80.0 && d2 > 0.30:
+            variable dist: real64 = mate.raizcuadrada(d2);
+            variable vel_e: real64 = 1.35 * dt;
+            variable vx: real64 = (dx / dist) * vel_e;
+            variable vy: real64 = (dy / dist) * vel_e;
+            variable nx: real64 = ene_x[i] + vx;
+            variable ny: real64 = ene_y[i] + vy;
+            si celda_mapa(floor_ent(nx), floor_ent(ene_y[i])) == 0:
+                ene_x[i] = nx;
+            si celda_mapa(floor_ent(ene_x[i]), floor_ent(ny)) == 0:
+                ene_y[i] = ny;
+        sino_si d2 <= 0.45 && ene_cd[i] <= 0.0 && salud > 0:
+            salud -= 12;
+            si salud < 0:
+                salud = 0;
+            ene_cd[i] = 0.85;
+            dano_flash = 4;
+
+función color_muro(tipo: ent64, lado: ent64, dist: real64) -> ent64:
+    variable r: ent64 = 150;
+    variable g: ent64 = 154;
+    variable b: ent64 = 168;
+    segun tipo:
+        caso 2:
+            r = 58;  g = 175; b = 128;
+        caso 3:
+            r = 228; g = 182; b = 64;
+        caso 4:
+            r = 185; g = 58;  b = 76;
+
+    si lado == 1:
+        r = (r * 72) / 100;
+        g = (g * 72) / 100;
+        b = (b * 72) / 100;
+
+    variable factor: ent64 = 100 - ent64(dist * 7.0);
+    si factor < 22:
+        factor = 22;
+    si factor > 100:
+        factor = 100;
+    retornar wayland.color((r * factor) / 100, (g * factor) / 100, (b * factor) / 100);
+
+función escribir_num_buf(buf: puntero carac, pos: ent64, n: ent64) -> ent64:
+    si n == 0:
+        buf[pos] = '0';
+        retornar pos + 1;
+    variable v: ent64 = n;
+    si v < 0:
+        buf[pos] = '-';
+        pos += 1;
+        v = -v;
+    variable tmp: carac[16];
+    variable t: ent64 = 0;
+    mientras v > 0:
+        tmp[t] = carac(48 + (v % 10));
+        v /= 10;
+        t += 1;
+    mientras t > 0:
+        t -= 1;
+        buf[pos] = tmp[t];
+        pos += 1;
+    retornar pos;
+
+función escribir_txt_buf(buf: puntero carac, pos: ent64, s: texto) -> ent64:
+    variable i: ent64 = 0;
+    mientras s[i] != '\0':
+        buf[pos] = s[i];
+        pos += 1;
+        i += 1;
+    retornar pos;
+
+función dibujar_enemigos():
+    para i en 0..NUM_ENE:
+        ene_ord[i] = i;
+        variable dx: real64 = pos_x - ene_x[i];
+        variable dy: real64 = pos_y - ene_y[i];
+        ene_dist[i] = dx * dx + dy * dy;
+
+    para i en 0..NUM_ENE:
+        para j en (i + 1)..NUM_ENE:
+            si ene_dist[ene_ord[j]] > ene_dist[ene_ord[i]]:
+                variable tmp: ent64 = ene_ord[i];
+                ene_ord[i] = ene_ord[j];
+                ene_ord[j] = tmp;
+
+    variable inv_det: real64 = 1.0 / (plano_x * dir_y - dir_x * plano_y);
+    variable mitad_h: ent64 = vista_h / 2;
+
+    para k en 0..NUM_ENE:
+        variable idx: ent64 = ene_ord[k];
+        si ene_vivo[idx] == 0:
+            continuar;
+        variable sx: real64 = ene_x[idx] - pos_x;
+        variable sy: real64 = ene_y[idx] - pos_y;
+        variable tx: real64 = inv_det * (dir_y * sx - dir_x * sy);
+        variable ty: real64 = inv_det * (-plano_y * sx + plano_x * sy);
+        si ty <= 0.2:
+            continuar;
+
+        variable cx: ent64 = ent64((real64(cur_w) * 0.5) * (1.0 + tx / ty));
+        variable alt_s: ent64 = ent64(real64(vista_h) / ty);
+        si alt_s < 6:
+            continuar;
+        variable anch_s: ent64 = (alt_s * 55) / 100;
+        si anch_s < 4:
+            anch_s = 4;
+
+        variable y_top: ent64 = mitad_h - alt_s / 2 + alt_s / 8;
+        variable y_bot: ent64 = mitad_h + alt_s / 2;
+        si y_top < 0:
+            y_top = 0;
+        si y_bot > vista_h:
+            y_bot = vista_h;
+
+        variable somb: ent64 = 100 - ent64(ty * 6.0);
+        si somb < 28:
+            somb = 28;
+        si somb > 100:
+            somb = 100;
+
+        variable c_cuerpo: ent64 = wayland.color((175 * somb) / 100, (36 * somb) / 100, (44 * somb) / 100);
+        variable c_arm: ent64 = wayland.color((64 * somb) / 100, (58 * somb) / 100, (74 * somb) / 100);
+        variable c_ojo: ent64 = wayland.color(255, 225, 65);
+        si ene_hit[idx] > 0:
+            c_cuerpo = wayland.color(255, 235, 220);
+            c_arm = wayland.color(255, 255, 255);
+
+        variable col_ini: ent64 = ((cx - anch_s / 2) * RAYOS) / cur_w;
+        variable col_fin: ent64 = ((cx + anch_s / 2) * RAYOS) / cur_w;
+        si col_ini < 0:
+            col_ini = 0;
+        si col_fin >= RAYOS:
+            col_fin = RAYOS - 1;
+
+        variable h_real: ent64 = y_bot - y_top;
+        si h_real <= 0:
+            continuar;
+
+        para col en col_ini..col_fin + 1:
+            si ty < zbuf[col]:
+                variable px0: ent64 = (col * cur_w) / RAYOS;
+                variable px1: ent64 = ((col + 1) * cur_w) / RAYOS;
+                variable w_c: ent64 = px1 - px0;
+                si w_c < 1:
+                    w_c = 1;
+                variable rel_x: ent64 = ((px0 - (cx - anch_s / 2)) * 100) / anch_s;
+                si rel_x < 18 || rel_x > 82:
+                    wayland.rectangulo(px0, y_top, w_c, h_real / 5, c_arm);
+                sino:
+                    wayland.rectangulo(px0, y_top + h_real / 8, w_c, (h_real * 6) / 8, c_cuerpo);
+                    wayland.rectangulo(px0, y_top + (h_real * 5) / 8, w_c, (h_real * 3) / 8, c_arm);
+                    si (rel_x >= 28 && rel_x <= 40) || (rel_x >= 60 && rel_x <= 72):
+                        wayland.rectangulo(px0, y_top + (h_real * 22) / 100, w_c, h_real / 11 + 1, c_ojo);
+
+función dibujar_arma(moviendose: lógico):
+    variable bob_x: ent64 = 0;
+    variable bob_y: ent64 = 0;
+    si moviendose:
+        variable t_b: real64 = fase_paso;
+        variable c_b: ent64 = ent64(t_b);
+        variable frac: real64 = t_b - real64(c_b);
+        si c_b % 2 == 1:
+            frac = 1.0 - frac;
+        bob_x = ent64((frac - 0.5) * 18.0);
+        bob_y = ent64(abs_r(frac - 0.5) * 15.0);
+
+    variable gx: ent64 = cur_w / 2 - 44 + bob_x;
+    variable gy: ent64 = vista_h - 94 + bob_y + arma_retro;
+
+    si arma_flash > 0:
+        variable fx: ent64 = cur_w / 2 + bob_x;
+        variable fy: ent64 = gy - 12;
+        wayland.rectangulo(fx - 26, fy - 18, 52, 34, wayland.color(255, 190, 60));
+        wayland.rectangulo(fx - 14, fy - 28, 28, 44, wayland.color(255, 245, 175));
+
+    wayland.rectangulo(gx + 16, gy - 16, 20, 46, wayland.color(48, 52, 64));
+    wayland.rectangulo(gx + 52, gy - 16, 20, 46, wayland.color(48, 52, 64));
+    wayland.rectangulo(gx + 22, gy - 16, 6, 42, wayland.color(110, 118, 138));
+    wayland.rectangulo(gx + 58, gy - 16, 6, 42, wayland.color(110, 118, 138));
+    wayland.rectangulo(gx + 8, gy + 24, 72, 74, wayland.color(30, 32, 42));
+    wayland.rectangulo(gx + 28, gy + 28, 32, 68, wayland.color(185, 140, 48));
+    wayland.rectangulo(gx + 40, gy - 4, 8, 8, wayland.color(245, 80, 75));
+
+    wayland.rectangulo(cur_w / 2 - 7, vista_h / 2 - 1, 14, 2, wayland.color(166, 227, 161));
+    wayland.rectangulo(cur_w / 2 - 1, vista_h / 2 - 7, 2, 14, wayland.color(166, 227, 161));
+
+función dibujar_escena(moviendose: lógico):
+    cur_w = wayland.ancho();
+    cur_h = wayland.alto();
+    si cur_w < 320:
+        cur_w = VENT_W_INI;
+    si cur_h < 200:
+        cur_h = VENT_H_INI;
+    vista_h = cur_h - HUD_H;
+
+    wayland.limpiar(wayland.color(18, 18, 26));
+
+    variable band_h: ent64 = vista_h / 6 + 1;
+    wayland.rectangulo(0, 0, cur_w, band_h, wayland.color(14, 14, 24));
+    wayland.rectangulo(0, band_h, cur_w, band_h, wayland.color(22, 20, 34));
+    wayland.rectangulo(0, band_h * 2, cur_w, vista_h / 2 - band_h * 2 + 2, wayland.color(30, 26, 42));
+    wayland.rectangulo(0, vista_h / 2, cur_w, band_h, wayland.color(44, 38, 34));
+    wayland.rectangulo(0, vista_h / 2 + band_h, cur_w, band_h, wayland.color(34, 30, 28));
+    wayland.rectangulo(0, vista_h / 2 + band_h * 2, cur_w, vista_h - (vista_h / 2 + band_h * 2), wayland.color(26, 22, 22));
+
+    para col en 0..RAYOS:
+        variable cam_x: real64 = (2.0 * real64(col)) / real64(RAYOS) - 1.0;
+        variable rdx: real64 = dir_x + plano_x * cam_x;
+        variable rdy: real64 = dir_y + plano_y * cam_x;
+
+        variable mx: ent64 = floor_ent(pos_x);
+        variable my: ent64 = floor_ent(pos_y);
+
+        variable ddx: real64 = 1000000.0;
+        si rdx != 0.0:
+            ddx = abs_r(1.0 / rdx);
+        variable ddy: real64 = 1000000.0;
+        si rdy != 0.0:
+            ddy = abs_r(1.0 / rdy);
+
+        variable step_x: ent64 = 1;
+        variable side_x: real64 = (real64(mx + 1) - pos_x) * ddx;
+        si rdx < 0.0:
+            step_x = -1;
+            side_x = (pos_x - real64(mx)) * ddx;
+
+        variable step_y: ent64 = 1;
+        variable side_y: real64 = (real64(my + 1) - pos_y) * ddy;
+        si rdy < 0.0:
+            step_y = -1;
+            side_y = (pos_y - real64(my)) * ddy;
+
+        variable golpe: ent64 = 0;
+        variable lado: ent64 = 0;
+        variable pasos: ent64 = 0;
+
+        mientras golpe == 0 && pasos < 48:
+            si side_x < side_y:
+                side_x += ddx;
+                mx += step_x;
+                lado = 0;
+            sino:
+                side_y += ddy;
+                my += step_y;
+                lado = 1;
+            golpe = celda_mapa(mx, my);
+            pasos += 1;
+
+        variable dist: real64 = 20.0;
+        si golpe != 0:
+            si lado == 0:
+                dist = side_x - ddx;
+            sino:
+                dist = side_y - ddy;
+        si dist < 0.15:
+            dist = 0.15;
+        zbuf[col] = dist;
+
+        variable alt: ent64 = ent64(real64(vista_h) / dist);
+        variable y0: ent64 = vista_h / 2 - alt / 2;
+        variable y1: ent64 = vista_h / 2 + alt / 2;
+        si y0 < 0:
+            y0 = 0;
+        si y1 > vista_h:
+            y1 = vista_h;
+
+        si y1 > y0:
+            variable px0: ent64 = (col * cur_w) / RAYOS;
+            variable px1: ent64 = ((col + 1) * cur_w) / RAYOS;
+            variable w_c: ent64 = px1 - px0;
+            si w_c < 1:
+                w_c = 1;
+            wayland.rectangulo(px0, y0, w_c, y1 - y0, color_muro(golpe, lado, dist));
+
+    dibujar_enemigos();
+    dibujar_arma(moviendose);
+
+    si dano_flash > 0:
+        wayland.rectangulo(0, 0, cur_w, 8, wayland.color(230, 45, 55));
+        wayland.rectangulo(0, 0, 8, vista_h, wayland.color(230, 45, 55));
+        wayland.rectangulo(cur_w - 8, 0, 8, vista_h, wayland.color(230, 45, 55));
+
+    si mostrar_mapa:
+        variable esc: ent64 = 6;
+        variable ox: ent64 = 10;
+        variable oy: ent64 = 10;
+        wayland.rectangulo(ox - 2, oy - 2, MAPA_N * esc + 4, MAPA_N * esc + 4, wayland.color(12, 14, 20));
+        para fy en 0..16:
+            para cx en 0..16:
+                variable cel: ent64 = mapa[fy * 16 + cx];
+                si cel != 0:
+                    wayland.rectangulo(ox + cx * esc, oy + fy * esc, esc - 1, esc - 1, wayland.color(120, 126, 150));
+        para ei en 0..NUM_ENE:
+            si ene_vivo[ei] != 0:
+                wayland.rectangulo(ox + ent64(ene_x[ei] * real64(esc)) - 1, oy + ent64(ene_y[ei] * real64(esc)) - 1, 3, 3, wayland.color(243, 80, 95));
+        wayland.rectangulo(ox + ent64(pos_x * real64(esc)) - 2, oy + ent64(pos_y * real64(esc)) - 2, 4, 4, wayland.color(166, 227, 161));
+
+    wayland.rectangulo(0, vista_h, cur_w, HUD_H, wayland.color(28, 30, 42));
+    wayland.rectangulo(0, vista_h, cur_w, 2, wayland.color(185, 140, 48));
+
+    variable hud_txt: carac[96];
+    variable p: ent64 = 0;
+    p = escribir_txt_buf(dir(hud_txt), p, "SALUD ");
+    p = escribir_num_buf(dir(hud_txt), p, salud);
+    p = escribir_txt_buf(dir(hud_txt), p, "%   MUN ");
+    p = escribir_num_buf(dir(hud_txt), p, municion);
+    p = escribir_txt_buf(dir(hud_txt), p, "   BAJAS ");
+    p = escribir_num_buf(dir(hud_txt), p, bajas);
+    p = escribir_txt_buf(dir(hud_txt), p, "/8   FPS ");
+    p = escribir_num_buf(dir(hud_txt), p, fps_actual);
+    hud_txt[p] = '\0';
+    wayland.texto_en(14, vista_h + 18, dir(hud_txt), wayland.color(245, 228, 175));
+
+    si salud <= 0:
+        wayland.rectangulo(cur_w / 2 - 170, vista_h / 2 - 26, 340, 52, wayland.color(24, 14, 18));
+        wayland.texto_en(cur_w / 2 - 138, vista_h / 2 - 6, "CAISTE - R para reiniciar", wayland.color(243, 100, 110));
+
+    wayland.presentar();
+
+función principal() -> ent64:
+    iniciar_mapa();
+    reiniciar_juego();
+
+    si !wayland.abrir("Huitzilopochtli - Raycaster Doom (Uxmal Wayland)", VENT_W_INI, VENT_H_INI):
+        consola.escribir("No se pudo abrir la ventana Wayland\n");
+        retornar 1;
+
+    variable modo_prueba: texto = sistema.quees("UXMAL_TEST");
+    variable es_prueba: lógico = (modo_prueba[0] == '1');
+
+    variable t_ant: ent64 = red.ahora_ms();
+    variable t_fps: ent64 = t_ant;
+    variable frames: ent64 = 0;
+    variable total_frames: ent64 = 0;
+
+    mientras wayland.abierta():
+        variable ev: ent64 = wayland.procesar_eventos();
+        si ev == 27:
+            romper;
+        sino_si ev == 109 || ev == 77:
+            mostrar_mapa = !mostrar_mapa;
+        sino_si ev == 114 || ev == 82:
+            reiniciar_juego();
+        sino_si ev == 102 || ev == 70 || ev == 65480:
+            wayland.alternar_pantalla_completa();
+
+        variable t_now: ent64 = red.ahora_ms();
+        variable dt_ms: ent64 = t_now - t_ant;
+        si dt_ms < 1:
+            dt_ms = 1;
+        t_ant = t_now;
+        variable dt: real64 = real64(dt_ms) / 1000.0;
+        si dt > 0.05:
+            dt = 0.05;
+
+        si arma_cd > 0.0:
+            arma_cd -= dt;
+        si arma_retro > 0:
+            arma_retro -= 2;
+            si arma_retro < 0:
+                arma_retro = 0;
+        si arma_flash > 0:
+            arma_flash -= 1;
+        si dano_flash > 0:
+            dano_flash -= 1;
+
+        variable moviendose: lógico = falso;
+        si salud > 0:
+            variable vel: real64 = 4.2 * dt;
+            variable giro: real64 = 2.6 * dt;
+
+            si wayland.tecla_presionada(119) || wayland.tecla_presionada(87) || wayland.tecla_presionada(65362):
+                mover_jugador(dir_x * vel, dir_y * vel);
+                moviendose = verdadero;
+            si wayland.tecla_presionada(115) || wayland.tecla_presionada(83) || wayland.tecla_presionada(65364):
+                mover_jugador(-dir_x * vel, -dir_y * vel);
+                moviendose = verdadero;
+            si wayland.tecla_presionada(97) || wayland.tecla_presionada(65):
+                mover_jugador(dir_y * vel, -dir_x * vel);
+                moviendose = verdadero;
+            si wayland.tecla_presionada(100) || wayland.tecla_presionada(68):
+                mover_jugador(-dir_y * vel, dir_x * vel);
+                moviendose = verdadero;
+
+            si wayland.tecla_presionada(65361) || wayland.tecla_presionada(113) || wayland.tecla_presionada(81):
+                rotar_rad(-giro);
+            si wayland.tecla_presionada(65363) || wayland.tecla_presionada(101) || wayland.tecla_presionada(69):
+                rotar_rad(giro);
+
+            si wayland.tecla_presionada(32) || wayland.clic() == 1 || wayland.boton_presionado():
+                disparar();
+
+            si moviendose:
+                fase_paso += dt * 10.0;
+
+            actualizar_enemigos(dt);
+
+        dibujar_escena(moviendose);
+
+        frames += 1;
+        total_frames += 1;
+        si t_now - t_fps >= 500:
+            fps_actual = (frames * 1000) / (t_now - t_fps);
+            frames = 0;
+            t_fps = t_now;
+
+        si es_prueba && total_frames >= 3:
+            romper;
+
+        sistema.dormir_ms(8);
+
+    wayland.cerrar();
+    si es_prueba:
+        consola.escribir("DOOM_RAYCASTER_OK\n");
+    retornar 0;
