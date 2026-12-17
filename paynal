@@ -237,7 +237,7 @@ cmd_actualizar() {
 cmd_quitar() {
     local pkg="${1:-}"
     case "$pkg" in
-        uxmal|chichen|chacmultun|texcoco|tezcatlipoca|ejemplos)
+        uxmal|chichen|chacmultun|texcoco|tepexi|tezcatlipoca|ejemplos)
             rm -rf "$RAIZ/$pkg"
             echo "[OK] $pkg eliminado de $RAIZ/$pkg"
             ;;

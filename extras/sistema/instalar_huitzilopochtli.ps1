@@ -1,4 +1,4 @@
-﻿# Instalador Paynal-first de Proyecto Huitzilopochtli para Windows (PowerShell)
+# Instalador Paynal-first de Proyecto Huitzilopochtli para Windows (PowerShell)
 $ErrorActionPreference = "Stop"
 $Repo = if ($env:HUITZI_REPO) { $env:HUITZI_REPO } else { "Denisovich728/Huitzilopochtli" }
 $Rama = if ($env:HUITZI_RAMA) { $env:HUITZI_RAMA } else { "main" }

@@ -136,7 +136,8 @@ paynal actualizar
 | `chichen` | En uso | `chichen.red` (POSIX/UDP/DNS/reloj), `chichen.red_win` (Winsock2), `chichen.tls` (HTTPS) |
 | `chacmultun` | En uso | `chacmultun.hilos` (`pthread` en Linux), `chacmultun.hilos_win` (`CreateThread`/`CRITICAL_SECTION` en Windows) |
 | `texcoco` | En uso | `texcoco.lista`, `texcoco.mapa` (hash FNV-1a), `texcoco.json` |
-| `tepexi` | Pendiente | Criptografía |
+| `tepexi` | En uso | `tepexi.cripto` (SHA-256, HMAC, PBKDF2, Base64), `tepexi.aead` (ChaCha20-Poly1305), `tepexi.azar`/`azar_win` |
+| `tezcatlipoca` | En uso | `tezcatlipoca.pruebas` (marco de pruebas unitarias) |
 
 ## Ejemplos destacados
 
@@ -150,6 +151,8 @@ paynal actualizar
 - [ejemplos/44_tenoch_texto_archivo_asm.hu](ejemplos/44_tenoch_texto_archivo_asm.hu): `tenoch.texto`, `archivo.verificalo`/`borralo` y `asm` en línea.
 - [ejemplos/45_texcoco_datos_json.hu](ejemplos/45_texcoco_datos_json.hu): estructuras dinámicas `Lista`, `Mapa` y analizador `JsonValor` (`texcoco`).
 - [ejemplos/46_pruebas_tezcatlipoca.hu](ejemplos/46_pruebas_tezcatlipoca.hu): suite de pruebas unitarias con `tezcatlipoca.pruebas`.
+- [ejemplos/47_raycaster_doom.hu](ejemplos/47_raycaster_doom.hu): raycaster 3D estilo Doom con movimiento fluido, pantalla completa, enemigos en Z-buffer y arma en Wayland nativo.
+- [ejemplos/48_tepexi_cripto_aead.hu](ejemplos/48_tepexi_cripto_aead.hu): hashing SHA-256, PBKDF2, Base64, CSPRNG y ChaCha20-Poly1305 AEAD (`tepexi`).
 
 ## Integración en escritorio y editores (`.hu`)
 
@@ -173,6 +176,7 @@ paynal actualizar
 - [docus/chichen.md](docus/chichen.md): referencia de `chichen` (`red` POSIX/DNS/reloj, `red_win` Winsock2, `tls`).
 - [docus/chacmultun.md](docus/chacmultun.md): referencia de `chacmultun` (`hilos`, `hilos_win`).
 - [docus/texcoco.md](docus/texcoco.md): referencia de `texcoco` (`lista`, `mapa`, `json`).
+- [docus/tepexi.md](docus/tepexi.md): referencia de `tepexi` (`cripto`, `aead`, `azar`, `azar_win`) y auditoría.
 - [docus/tezcatlipoca.md](docus/tezcatlipoca.md): marco de pruebas unitarias `tezcatlipoca.pruebas`.
 - [docus/tzitzimime.md](docus/tzitzimime.md): servidor de lenguaje LSP `./tzitzimime`.
 - [docus/itzamna.md](docus/itzamna.md): guía práctica y hoja de ruta.

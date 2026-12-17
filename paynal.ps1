@@ -1,4 +1,4 @@
-# Paynal (Windows PowerShell) — Gestor de paquetes para Proyecto Huitzilopochtli
+﻿# Paynal (Windows PowerShell) — Gestor de paquetes para Proyecto Huitzilopochtli
 param(
     [Parameter(Position = 0)]
     [string]$Comando = "ayuda",
@@ -151,7 +151,7 @@ switch ($Comando.ToLower()) {
         }
     }
     { $_ -in @("quitar", "remove") } {
-        if ($Paquete -in @("uxmal", "chichen", "chacmultun", "texcoco", "tezcatlipoca", "ejemplos")) {
+        if ($Paquete -in @("uxmal", "chichen", "chacmultun", "texcoco", "tepexi", "tezcatlipoca", "ejemplos")) {
             $Dst = Join-Path $Raiz $Paquete
             if (Test-Path $Dst) { Remove-Item -Recurse -Force $Dst }
             Write-Host "[OK] $Paquete eliminado"

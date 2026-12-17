@@ -1,0 +1,266 @@
+# Códice tepexi.aead — Cifrado autenticado ChaCha20-Poly1305 (RFC 8439)
+codice<tenoch.memoria>;
+codice<tepexi.cripto>;
+
+constante A_M32: ent64 = 4294967295;
+constante A_M26: ent64 = 67108863;
+
+funcion le32(p: puntero nat8, off: ent64) -> ent64:
+    retornar ent64(p[off]) | (ent64(p[off + 1]) << 8) | (ent64(p[off + 2]) << 16) | (ent64(p[off + 3]) << 24);
+
+funcion put_le32(p: puntero nat8, off: ent64, v: ent64):
+    p[off]     = nat8(v & 255);
+    p[off + 1] = nat8((v >> 8) & 255);
+    p[off + 2] = nat8((v >> 16) & 255);
+    p[off + 3] = nat8((v >> 24) & 255);
+
+funcion put_le64(p: puntero nat8, off: ent64, v: ent64):
+    variable i: ent64 = 0;
+    mientras i < 8:
+        p[off + i] = nat8((v >> (i * 8)) & 255);
+        i += 1;
+
+funcion rotl32(x: ent64, n: ent64) -> ent64:
+    variable v: ent64 = x & A_M32;
+    retornar ((v << n) | (v >> (32 - n))) & A_M32;
+
+funcion chacha_qr(st: puntero ent64, a: ent64, b: ent64, c: ent64, d: ent64):
+    st[a] = (st[a] + st[b]) & A_M32; st[d] = rotl32(st[d] ^ st[a], 16);
+    st[c] = (st[c] + st[d]) & A_M32; st[b] = rotl32(st[b] ^ st[c], 12);
+    st[a] = (st[a] + st[b]) & A_M32; st[d] = rotl32(st[d] ^ st[a], 8);
+    st[c] = (st[c] + st[d]) & A_M32; st[b] = rotl32(st[b] ^ st[c], 7);
+
+funcion chacha20_bloque(clave32: puntero nat8, contador: ent64, nonce12: puntero nat8, salida64: puntero nat8):
+    variable init: ent64[16];
+    variable st: ent64[16];
+
+    init[0]  = 1634760805;
+    init[1]  = 857760878;
+    init[2]  = 2036477234;
+    init[3]  = 1797285236;
+    init[4]  = le32(clave32, 0);
+    init[5]  = le32(clave32, 4);
+    init[6]  = le32(clave32, 8);
+    init[7]  = le32(clave32, 12);
+    init[8]  = le32(clave32, 16);
+    init[9]  = le32(clave32, 20);
+    init[10] = le32(clave32, 24);
+    init[11] = le32(clave32, 28);
+    init[12] = contador & A_M32;
+    init[13] = le32(nonce12, 0);
+    init[14] = le32(nonce12, 4);
+    init[15] = le32(nonce12, 8);
+
+    variable i: ent64 = 0;
+    mientras i < 16:
+        st[i] = init[i];
+        i += 1;
+
+    i = 0;
+    mientras i < 10:
+        chacha_qr(dir(st), 0, 4, 8, 12);
+        chacha_qr(dir(st), 1, 5, 9, 13);
+        chacha_qr(dir(st), 2, 6, 10, 14);
+        chacha_qr(dir(st), 3, 7, 11, 15);
+        chacha_qr(dir(st), 0, 5, 10, 15);
+        chacha_qr(dir(st), 1, 6, 11, 12);
+        chacha_qr(dir(st), 2, 7, 8, 13);
+        chacha_qr(dir(st), 3, 4, 9, 14);
+        i += 1;
+
+    i = 0;
+    mientras i < 16:
+        put_le32(salida64, i * 4, (st[i] + init[i]) & A_M32);
+        i += 1;
+
+    cripto.limpiar_seguro(dir(init), 128);
+    cripto.limpiar_seguro(dir(st), 128);
+
+publico funcion chacha20_xor(clave32: puntero nat8, nonce12: puntero nat8, contador_ini: ent64, entrada: puntero nat8, len: ent64, salida: puntero nat8) -> ent64:
+    si clave32 == nulo || nonce12 == nulo || len < 0:
+        retornar -1;
+    si len > 0 && (entrada == nulo || salida == nulo):
+        retornar -1;
+
+    variable ks: nat8[64];
+    variable pos: ent64 = 0;
+    variable ctr: ent64 = contador_ini;
+    mientras pos < len:
+        chacha20_bloque(clave32, ctr, nonce12, dir(ks));
+        variable blen: ent64 = len - pos;
+        si blen > 64:
+            blen = 64;
+        variable j: ent64 = 0;
+        mientras j < blen:
+            salida[pos + j] = nat8(ent64(entrada[pos + j]) ^ ent64(ks[j]));
+            j += 1;
+        pos += blen;
+        ctr += 1;
+
+    cripto.limpiar_seguro(dir(ks), 64);
+    retornar 0;
+
+publico funcion poly1305_mac(clave32: puntero nat8, msg: puntero nat8, len: ent64, tag16: puntero nat8):
+    variable t0: ent64 = le32(clave32, 0)  & 268435455;
+    variable t1: ent64 = le32(clave32, 4)  & 268435452;
+    variable t2: ent64 = le32(clave32, 8)  & 268435452;
+    variable t3: ent64 = le32(clave32, 12) & 268435452;
+
+    variable r0: ent64 = t0 & A_M26;
+    variable r1: ent64 = ((t0 >> 26) | (t1 << 6))  & A_M26;
+    variable r2: ent64 = ((t1 >> 20) | (t2 << 12)) & A_M26;
+    variable r3: ent64 = ((t2 >> 14) | (t3 << 18)) & A_M26;
+    variable r4: ent64 = (t3 >> 8) & A_M26;
+
+    variable s1: ent64 = r1 * 5;
+    variable s2: ent64 = r2 * 5;
+    variable s3: ent64 = r3 * 5;
+    variable s4: ent64 = r4 * 5;
+
+    variable h0: ent64 = 0;
+    variable h1: ent64 = 0;
+    variable h2: ent64 = 0;
+    variable h3: ent64 = 0;
+    variable h4: ent64 = 0;
+
+    variable blk: nat8[16];
+    variable pos: ent64 = 0;
+    mientras pos < len:
+        variable rem: ent64 = len - pos;
+        variable blen: ent64 = 16;
+        variable hibit: ent64 = 16777216;
+        si rem < 16:
+            blen = rem;
+            hibit = 0;
+            memoria.llenaloya(dir(blk), 0, 16);
+            si blen > 0:
+                memoria.copialoya(dir(blk), msg + pos, blen);
+            blk[blen] = nat8(1);
+        sino:
+            memoria.copialoya(dir(blk), msg + pos, 16);
+
+        variable m0: ent64 = le32(dir(blk), 0);
+        variable m1: ent64 = le32(dir(blk), 4);
+        variable m2: ent64 = le32(dir(blk), 8);
+        variable m3: ent64 = le32(dir(blk), 12);
+
+        h0 += m0 & A_M26;
+        h1 += ((m0 >> 26) | (m1 << 6))  & A_M26;
+        h2 += ((m1 >> 20) | (m2 << 12)) & A_M26;
+        h3 += ((m2 >> 14) | (m3 << 18)) & A_M26;
+        h4 += ((m3 >> 8) & A_M26) | hibit;
+
+        variable d0: ent64 = h0 * r0 + h1 * s4 + h2 * s3 + h3 * s2 + h4 * s1;
+        variable d1: ent64 = h0 * r1 + h1 * r0 + h2 * s4 + h3 * s3 + h4 * s2;
+        variable d2: ent64 = h0 * r2 + h1 * r1 + h2 * r0 + h3 * s4 + h4 * s3;
+        variable d3: ent64 = h0 * r3 + h1 * r2 + h2 * r1 + h3 * r0 + h4 * s4;
+        variable d4: ent64 = h0 * r4 + h1 * r3 + h2 * r2 + h3 * r1 + h4 * r0;
+
+        variable c: ent64 = d0 >> 26; h0 = d0 & A_M26;
+        d1 += c; c = d1 >> 26; h1 = d1 & A_M26;
+        d2 += c; c = d2 >> 26; h2 = d2 & A_M26;
+        d3 += c; c = d3 >> 26; h3 = d3 & A_M26;
+        d4 += c; c = d4 >> 26; h4 = d4 & A_M26;
+        h0 += c * 5;
+        c = h0 >> 26; h0 = h0 & A_M26;
+        h1 += c;
+
+        pos += blen;
+
+    # Reducción final constante mod (2^130 - 5)
+    variable cf: ent64 = h1 >> 26; h1 = h1 & A_M26;
+    h2 += cf; cf = h2 >> 26; h2 = h2 & A_M26;
+    h3 += cf; cf = h3 >> 26; h3 = h3 & A_M26;
+    h4 += cf; cf = h4 >> 26; h4 = h4 & A_M26;
+    h0 += cf * 5; cf = h0 >> 26; h0 = h0 & A_M26;
+    h1 += cf;
+
+    variable g0: ent64 = h0 + 5; cf = g0 >> 26; g0 = g0 & A_M26;
+    variable g1: ent64 = h1 + cf; cf = g1 >> 26; g1 = g1 & A_M26;
+    variable g2: ent64 = h2 + cf; cf = g2 >> 26; g2 = g2 & A_M26;
+    variable g3: ent64 = h3 + cf; cf = g3 >> 26; g3 = g3 & A_M26;
+    variable g4: ent64 = h4 + cf - 67108864;
+
+    variable neg_b: ent64 = (g4 >> 63) & 1;
+    variable mask: ent64 = neg_b - 1;
+    variable nmask: ent64 = ~mask;
+    h0 = (h0 & nmask) | (g0 & mask);
+    h1 = (h1 & nmask) | (g1 & mask);
+    h2 = (h2 & nmask) | (g2 & mask);
+    h3 = (h3 & nmask) | (g3 & mask);
+    h4 = (h4 & nmask) | (g4 & mask);
+
+    variable w0: ent64 = (h0 | (h1 << 26)) & A_M32;
+    variable w1: ent64 = ((h1 >> 6)  | (h2 << 20)) & A_M32;
+    variable w2: ent64 = ((h2 >> 12) | (h3 << 14)) & A_M32;
+    variable w3: ent64 = ((h3 >> 18) | (h4 << 8))  & A_M32;
+
+    variable f: ent64 = w0 + le32(clave32, 16); w0 = f & A_M32; f = f >> 32;
+    f += w1 + le32(clave32, 20); w1 = f & A_M32; f = f >> 32;
+    f += w2 + le32(clave32, 24); w2 = f & A_M32; f = f >> 32;
+    f += w3 + le32(clave32, 28); w3 = f & A_M32;
+
+    put_le32(tag16, 0, w0);
+    put_le32(tag16, 4, w1);
+    put_le32(tag16, 8, w2);
+    put_le32(tag16, 12, w3);
+
+    cripto.limpiar_seguro(dir(blk), 16);
+
+funcion aead_construir_mac(otk32: puntero nat8, aad: puntero nat8, aad_len: ent64, cifrado: puntero nat8, len: ent64, tag16: puntero nat8):
+    variable pad_aad: ent64 = (16 - (aad_len % 16)) % 16;
+    variable pad_ct: ent64 = (16 - (len % 16)) % 16;
+    variable tot: ent64 = aad_len + pad_aad + len + pad_ct + 16;
+    variable buf: puntero nat8 = memoria.damebloque(tot);
+    memoria.llenaloya(buf, 0, tot);
+    variable off: ent64 = 0;
+    si aad_len > 0:
+        memoria.copialoya(buf, aad, aad_len);
+    off = aad_len + pad_aad;
+    si len > 0:
+        memoria.copialoya(buf + off, cifrado, len);
+    off += len + pad_ct;
+    put_le64(buf, off, aad_len);
+    put_le64(buf, off + 8, len);
+    poly1305_mac(otk32, buf, tot, tag16);
+    cripto.limpiar_seguro(buf, tot);
+    memoria.adiosbloque(buf);
+
+publico funcion aead_cifrar(clave32: puntero nat8, nonce12: puntero nat8, aad: puntero nat8, aad_len: ent64, plano: puntero nat8, len: ent64, cifrado: puntero nat8, tag16: puntero nat8) -> ent64:
+    si clave32 == nulo || nonce12 == nulo || tag16 == nulo || aad_len < 0 || len < 0:
+        retornar -1;
+    si aad_len > 0 && aad == nulo:
+        retornar -1;
+    si len > 0 && (plano == nulo || cifrado == nulo):
+        retornar -1;
+
+    variable otk_blk: nat8[64];
+    chacha20_bloque(clave32, 0, nonce12, dir(otk_blk));
+    chacha20_xor(clave32, nonce12, 1, plano, len, cifrado);
+    aead_construir_mac(dir(otk_blk), aad, aad_len, cifrado, len, tag16);
+    cripto.limpiar_seguro(dir(otk_blk), 64);
+    retornar 0;
+
+publico funcion aead_descifrar(clave32: puntero nat8, nonce12: puntero nat8, aad: puntero nat8, aad_len: ent64, cifrado: puntero nat8, len: ent64, tag16: puntero nat8, plano: puntero nat8) -> ent64:
+    si clave32 == nulo || nonce12 == nulo || tag16 == nulo || aad_len < 0 || len < 0:
+        retornar -1;
+    si aad_len > 0 && aad == nulo:
+        retornar -1;
+    si len > 0 && (cifrado == nulo || plano == nulo):
+        retornar -1;
+
+    variable otk_blk: nat8[64];
+    variable tag_calc: nat8[16];
+    chacha20_bloque(clave32, 0, nonce12, dir(otk_blk));
+    aead_construir_mac(dir(otk_blk), aad, aad_len, cifrado, len, dir(tag_calc));
+    variable ok: ent64 = cripto.igual_tiempo_constante(dir(tag_calc), tag16, 16);
+    cripto.limpiar_seguro(dir(otk_blk), 64);
+    cripto.limpiar_seguro(dir(tag_calc), 16);
+
+    si ok != 1:
+        si len > 0:
+            cripto.limpiar_seguro(plano, len);
+        retornar -1;
+
+    chacha20_xor(clave32, nonce12, 1, cifrado, len, plano);
+    retornar 0;

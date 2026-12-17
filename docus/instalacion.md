@@ -38,6 +38,8 @@ paynal instalar uxmal                  # Códice GUI (Wayland nativo + X11 + Win
 paynal instalar chichen                # Códice de red (TCP, UDP, TLS, DNS, reloj)
 paynal instalar chacmultun             # Códice de multihilos y candados
 paynal instalar texcoco                # Códice de estructuras de datos (lista, mapa, json)
+paynal instalar tepexi                 # Códice de criptografía (SHA-256, HMAC, PBKDF2, AEAD)
+paynal instalar tezcatlipoca           # Marco de pruebas unitarias
 paynal instalar ejemplos               # Ejemplos numerados (.hu)
 paynal instalar todo reciente          # Instala todo y activa la versión más reciente del compilador
 paynal instalar compilador v0.16       # Instala el compilador y fija la versión v0.16

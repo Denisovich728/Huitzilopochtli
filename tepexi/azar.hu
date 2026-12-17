@@ -1,0 +1,13 @@
+# Códice tepexi.azar — Generador criptográfico CSPRNG en Linux (getrandom)
+externa funcion getrandom(buf: puntero nat8, len: ent64, flags: ent64) -> ent64;
+
+publico funcion llenar(buf: puntero nat8, len: ent64) -> ent64:
+    si buf == nulo || len < 0:
+        retornar -1;
+    variable leidos: ent64 = 0;
+    mientras leidos < len:
+        variable r: ent64 = getrandom(buf + leidos, len - leidos, 0);
+        si r <= 0:
+            retornar -1;
+        leidos += r;
+    retornar 0;

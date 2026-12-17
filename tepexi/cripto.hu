@@ -1,0 +1,420 @@
+# Códice tepexi.cripto — Primitivas criptográficas portables (SHA-256, HMAC-SHA256, Base64, tiempo constante)
+codice<tenoch.memoria>;
+codice<tenoch.texto>;
+
+constante M32: ent64 = 4294967295;
+global k_tbl: ent64[64];
+
+publico funcion limpiar_seguro(buf: puntero nat8, len: ent64):
+    si buf == nulo || len <= 0:
+        retornar;
+    variable i: ent64 = 0;
+    mientras i < len:
+        buf[i] = nat8(0);
+        i += 1;
+    asm("mfence");
+
+publico funcion igual_tiempo_constante(a: puntero nat8, b: puntero nat8, len: ent64) -> ent64:
+    si a == nulo || b == nulo || len < 0:
+        retornar 0;
+    variable diff: ent64 = 0;
+    variable i: ent64 = 0;
+    mientras i < len:
+        diff = diff | (ent64(a[i]) ^ ent64(b[i]));
+        i += 1;
+    si diff == 0:
+        retornar 1;
+    retornar 0;
+
+funcion rotr32(x: ent64, n: ent64) -> ent64:
+    variable v: ent64 = x & M32;
+    retornar ((v >> n) | (v << (32 - n))) & M32;
+
+funcion sha256_k(i: ent64) -> ent64:
+    si k_tbl[0] == 0:
+        k_tbl[0]  = 1116352408; k_tbl[1]  = 1899447441; k_tbl[2]  = 3049323471; k_tbl[3]  = 3921009573;
+        k_tbl[4]  = 961987163;  k_tbl[5]  = 1508970993; k_tbl[6]  = 2453635748; k_tbl[7]  = 2870763221;
+        k_tbl[8]  = 3624381080; k_tbl[9]  = 310598401;  k_tbl[10] = 607225278;  k_tbl[11] = 1426881987;
+        k_tbl[12] = 1925078388; k_tbl[13] = 2162078206; k_tbl[14] = 2614888103; k_tbl[15] = 3248222580;
+        k_tbl[16] = 3835390401; k_tbl[17] = 4022224774; k_tbl[18] = 264347078;  k_tbl[19] = 604807628;
+        k_tbl[20] = 770255983;  k_tbl[21] = 1249150122; k_tbl[22] = 1555081692; k_tbl[23] = 1996064986;
+        k_tbl[24] = 2554220882; k_tbl[25] = 2821834349; k_tbl[26] = 2952996808; k_tbl[27] = 3210313671;
+        k_tbl[28] = 3336571891; k_tbl[29] = 3584528711; k_tbl[30] = 113926993;  k_tbl[31] = 338241895;
+        k_tbl[32] = 666307205;  k_tbl[33] = 773529912;  k_tbl[34] = 1294757372; k_tbl[35] = 1396182291;
+        k_tbl[36] = 1695183700; k_tbl[37] = 1986661051; k_tbl[38] = 2177026350; k_tbl[39] = 2456956037;
+        k_tbl[40] = 2730485921; k_tbl[41] = 2820302411; k_tbl[42] = 3259730800; k_tbl[43] = 3345764771;
+        k_tbl[44] = 3516065817; k_tbl[45] = 3600352804; k_tbl[46] = 4094571909; k_tbl[47] = 275423344;
+        k_tbl[48] = 430227734;  k_tbl[49] = 506948616;  k_tbl[50] = 659060556;  k_tbl[51] = 883997877;
+        k_tbl[52] = 958139571;  k_tbl[53] = 1322822218; k_tbl[54] = 1537002063; k_tbl[55] = 1747873779;
+        k_tbl[56] = 1955562222; k_tbl[57] = 2024104815; k_tbl[58] = 2227730452; k_tbl[59] = 2361852424;
+        k_tbl[60] = 2428436474; k_tbl[61] = 2756734187; k_tbl[62] = 3204031479; k_tbl[63] = 3329325298;
+    retornar k_tbl[i];
+
+funcion sha256_comprimir(estado: puntero ent64, blk: puntero nat8, w: puntero ent64):
+    variable i: ent64 = 0;
+    mientras i < 16:
+        variable j: ent64 = i * 4;
+        w[i] = (ent64(blk[j]) << 24) | (ent64(blk[j + 1]) << 16) | (ent64(blk[j + 2]) << 8) | ent64(blk[j + 3]);
+        i += 1;
+    mientras i < 64:
+        variable x15: ent64 = w[i - 15];
+        variable x2: ent64 = w[i - 2];
+        variable s0: ent64 = rotr32(x15, 7) ^ rotr32(x15, 18) ^ (x15 >> 3);
+        variable s1: ent64 = rotr32(x2, 17) ^ rotr32(x2, 19) ^ (x2 >> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) & M32;
+        i += 1;
+
+    variable a: ent64 = estado[0];
+    variable b: ent64 = estado[1];
+    variable c: ent64 = estado[2];
+    variable d: ent64 = estado[3];
+    variable e: ent64 = estado[4];
+    variable f: ent64 = estado[5];
+    variable g: ent64 = estado[6];
+    variable h: ent64 = estado[7];
+
+    i = 0;
+    mientras i < 64:
+        variable S1: ent64 = rotr32(e, 6) ^ rotr32(e, 11) ^ rotr32(e, 25);
+        variable ch: ent64 = (e & f) ^ ((~e & M32) & g);
+        variable temp1: ent64 = (h + S1 + ch + sha256_k(i) + w[i]) & M32;
+        variable S0: ent64 = rotr32(a, 2) ^ rotr32(a, 13) ^ rotr32(a, 22);
+        variable maj: ent64 = (a & b) ^ (a & c) ^ (b & c);
+        variable temp2: ent64 = (S0 + maj) & M32;
+
+        h = g;
+        g = f;
+        f = e;
+        e = (d + temp1) & M32;
+        d = c;
+        c = b;
+        b = a;
+        a = (temp1 + temp2) & M32;
+        i += 1;
+
+    estado[0] = (estado[0] + a) & M32;
+    estado[1] = (estado[1] + b) & M32;
+    estado[2] = (estado[2] + c) & M32;
+    estado[3] = (estado[3] + d) & M32;
+    estado[4] = (estado[4] + e) & M32;
+    estado[5] = (estado[5] + f) & M32;
+    estado[6] = (estado[6] + g) & M32;
+    estado[7] = (estado[7] + h) & M32;
+
+publico funcion sha256_bytes(datos: puntero nat8, len: ent64, salida32: puntero nat8):
+    variable estado: ent64[8];
+    estado[0] = 1779033703;
+    estado[1] = 3144134277;
+    estado[2] = 1013904242;
+    estado[3] = 2773480762;
+    estado[4] = 1359893119;
+    estado[5] = 2600822924;
+    estado[6] = 528734635;
+    estado[7] = 1541459225;
+
+    variable w: ent64[64];
+    variable blk: nat8[64];
+    variable pos: ent64 = 0;
+
+    mientras pos + 64 <= len:
+        sha256_comprimir(dir(estado), datos + pos, dir(w));
+        pos += 64;
+
+    variable rem: ent64 = len - pos;
+    variable i: ent64 = 0;
+    mientras i < rem:
+        blk[i] = datos[pos + i];
+        i += 1;
+    blk[rem] = nat8(128);
+    i = rem + 1;
+    si rem >= 56:
+        mientras i < 64:
+            blk[i] = nat8(0);
+            i += 1;
+        sha256_comprimir(dir(estado), dir(blk), dir(w));
+        i = 0;
+    mientras i < 56:
+        blk[i] = nat8(0);
+        i += 1;
+
+    variable bits: ent64 = len * 8;
+    blk[56] = nat8((bits >> 56) & 255);
+    blk[57] = nat8((bits >> 48) & 255);
+    blk[58] = nat8((bits >> 40) & 255);
+    blk[59] = nat8((bits >> 32) & 255);
+    blk[60] = nat8((bits >> 24) & 255);
+    blk[61] = nat8((bits >> 16) & 255);
+    blk[62] = nat8((bits >> 8) & 255);
+    blk[63] = nat8(bits & 255);
+    sha256_comprimir(dir(estado), dir(blk), dir(w));
+
+    i = 0;
+    mientras i < 8:
+        variable st: ent64 = estado[i];
+        variable j: ent64 = i * 4;
+        salida32[j]     = nat8((st >> 24) & 255);
+        salida32[j + 1] = nat8((st >> 16) & 255);
+        salida32[j + 2] = nat8((st >> 8) & 255);
+        salida32[j + 3] = nat8(st & 255);
+        i += 1;
+
+    limpiar_seguro(dir(blk), 64);
+    limpiar_seguro(dir(w), 512);
+    limpiar_seguro(dir(estado), 64);
+
+publico funcion bytes_a_hex(datos: puntero nat8, len: ent64, hex_out: puntero carac):
+    variable tabla: texto = "0123456789abcdef";
+    variable i: ent64 = 0;
+    mientras i < len:
+        variable b: ent64 = ent64(datos[i]);
+        hex_out[i * 2]     = tabla[(b >> 4) & 15];
+        hex_out[i * 2 + 1] = tabla[b & 15];
+        i += 1;
+    hex_out[len * 2] = '\0';
+
+publico funcion sha256_hex(datos: puntero nat8, len: ent64, hex65: puntero carac):
+    variable digest: nat8[32];
+    sha256_bytes(datos, len, dir(digest));
+    bytes_a_hex(dir(digest), 32, hex65);
+    limpiar_seguro(dir(digest), 32);
+
+publico funcion sha256_texto(s: texto, hex65: puntero carac):
+    variable n: ent64 = texto.cuentaletra(s);
+    sha256_hex(s, n, hex65);
+
+publico funcion hmac_sha256(clave: puntero nat8, clave_len: ent64, msg: puntero nat8, msg_len: ent64, salida32: puntero nat8):
+    variable k_pad: nat8[64];
+    memoria.llenaloya(dir(k_pad), 0, 64);
+    si clave_len > 64:
+        sha256_bytes(clave, clave_len, dir(k_pad));
+    sino:
+        si clave_len > 0:
+            memoria.copialoya(dir(k_pad), clave, clave_len);
+
+    variable inner_buf: puntero nat8 = memoria.damebloque(64 + msg_len);
+    variable i: ent64 = 0;
+    mientras i < 64:
+        inner_buf[i] = nat8(ent64(k_pad[i]) ^ 54);
+        i += 1;
+    si msg_len > 0:
+        memoria.copialoya(inner_buf + 64, msg, msg_len);
+
+    variable inner_hash: nat8[32];
+    sha256_bytes(inner_buf, 64 + msg_len, dir(inner_hash));
+    limpiar_seguro(inner_buf, 64 + msg_len);
+    memoria.adiosbloque(inner_buf);
+
+    variable outer_buf: nat8[96];
+    i = 0;
+    mientras i < 64:
+        outer_buf[i] = nat8(ent64(k_pad[i]) ^ 92);
+        i += 1;
+    memoria.copialoya(dir(outer_buf) + 64, dir(inner_hash), 32);
+    sha256_bytes(dir(outer_buf), 96, salida32);
+
+    limpiar_seguro(dir(k_pad), 64);
+    limpiar_seguro(dir(inner_hash), 32);
+    limpiar_seguro(dir(outer_buf), 96);
+
+publico funcion hmac_sha256_hex(clave: puntero nat8, clave_len: ent64, msg: puntero nat8, msg_len: ent64, hex65: puntero carac):
+    variable mac: nat8[32];
+    hmac_sha256(clave, clave_len, msg, msg_len, dir(mac));
+    bytes_a_hex(dir(mac), 32, hex65);
+    limpiar_seguro(dir(mac), 32);
+
+funcion hmac_sha256_con_kpad(k_pad: puntero nat8, msg: puntero nat8, msg_len: ent64, salida32: puntero nat8):
+    variable inner_buf: nat8[128];
+    variable i: ent64 = 0;
+    mientras i < 64:
+        inner_buf[i] = nat8(ent64(k_pad[i]) ^ 54);
+        i += 1;
+    si msg_len > 0:
+        memoria.copialoya(dir(inner_buf) + 64, msg, msg_len);
+    variable inner_hash: nat8[32];
+    sha256_bytes(dir(inner_buf), 64 + msg_len, dir(inner_hash));
+
+    variable outer_buf: nat8[96];
+    i = 0;
+    mientras i < 64:
+        outer_buf[i] = nat8(ent64(k_pad[i]) ^ 92);
+        i += 1;
+    memoria.copialoya(dir(outer_buf) + 64, dir(inner_hash), 32);
+    sha256_bytes(dir(outer_buf), 96, salida32);
+
+    limpiar_seguro(dir(inner_buf), 64 + msg_len);
+    limpiar_seguro(dir(inner_hash), 32);
+    limpiar_seguro(dir(outer_buf), 96);
+
+publico funcion pbkdf2_hmac_sha256(pass: puntero nat8, pass_len: ent64, sal: puntero nat8, sal_len: ent64, iteraciones: ent64, salida: puntero nat8, dk_len: ent64) -> ent64:
+    si iteraciones <= 0 || dk_len <= 0 || salida == nulo || pass_len < 0 || sal_len < 0:
+        retornar -1;
+    si pass_len > 0 && pass == nulo:
+        retornar -1;
+    si sal_len > 0 && sal == nulo:
+        retornar -1;
+
+    variable k_pad: nat8[64];
+    memoria.llenaloya(dir(k_pad), 0, 64);
+    si pass_len > 64:
+        sha256_bytes(pass, pass_len, dir(k_pad));
+    sino:
+        si pass_len > 0:
+            memoria.copialoya(dir(k_pad), pass, pass_len);
+
+    variable sal_i: puntero nat8 = memoria.damebloque(sal_len + 4);
+    si sal_len > 0:
+        memoria.copialoya(sal_i, sal, sal_len);
+
+    variable u: nat8[32];
+    variable t: nat8[32];
+    variable num_bloques: ent64 = (dk_len + 31) / 32;
+    variable bloque: ent64 = 1;
+    variable off: ent64 = 0;
+
+    mientras bloque <= num_bloques:
+        sal_i[sal_len]     = nat8((bloque >> 24) & 255);
+        sal_i[sal_len + 1] = nat8((bloque >> 16) & 255);
+        sal_i[sal_len + 2] = nat8((bloque >> 8) & 255);
+        sal_i[sal_len + 3] = nat8(bloque & 255);
+
+        hmac_sha256(pass, pass_len, sal_i, sal_len + 4, dir(u));
+        memoria.copialoya(dir(t), dir(u), 32);
+
+        variable it: ent64 = 1;
+        mientras it < iteraciones:
+            hmac_sha256_con_kpad(dir(k_pad), dir(u), 32, dir(u));
+            variable j: ent64 = 0;
+            mientras j < 32:
+                t[j] = nat8(ent64(t[j]) ^ ent64(u[j]));
+                j += 1;
+            it += 1;
+
+        variable copiar: ent64 = dk_len - off;
+        si copiar > 32:
+            copiar = 32;
+        memoria.copialoya(salida + off, dir(t), copiar);
+        off += copiar;
+        bloque += 1;
+
+    limpiar_seguro(sal_i, sal_len + 4);
+    memoria.adiosbloque(sal_i);
+    limpiar_seguro(dir(k_pad), 64);
+    limpiar_seguro(dir(u), 32);
+    limpiar_seguro(dir(t), 32);
+    retornar 0;
+
+publico funcion base64_codificar(datos: puntero nat8, len: ent64, salida: puntero carac) -> ent64:
+    variable alf: texto = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    variable i: ent64 = 0;
+    variable o: ent64 = 0;
+    mientras i < len:
+        variable b0: ent64 = ent64(datos[i]);
+        variable b1: ent64 = 0;
+        variable b2: ent64 = 0;
+        variable hay1: ent64 = 0;
+        variable hay2: ent64 = 0;
+        si i + 1 < len:
+            b1 = ent64(datos[i + 1]);
+            hay1 = 1;
+        si i + 2 < len:
+            b2 = ent64(datos[i + 2]);
+            hay2 = 1;
+        variable tri: ent64 = (b0 << 16) | (b1 << 8) | b2;
+        salida[o]     = alf[(tri >> 18) & 63];
+        salida[o + 1] = alf[(tri >> 12) & 63];
+        si hay1 == 1:
+            salida[o + 2] = alf[(tri >> 6) & 63];
+        sino:
+            salida[o + 2] = '=';
+        si hay2 == 1:
+            salida[o + 3] = alf[tri & 63];
+        sino:
+            salida[o + 3] = '=';
+        i += 3;
+        o += 4;
+    salida[o] = '\0';
+    retornar o;
+
+funcion b64_valor(c: carac) -> ent64:
+    variable v: ent64 = ent64(c);
+    si v >= 65 && v <= 90:
+        retornar v - 65;
+    si v >= 97 && v <= 122:
+        retornar v - 97 + 26;
+    si v >= 48 && v <= 57:
+        retornar v - 48 + 52;
+    si v == 43:
+        retornar 62;
+    si v == 47:
+        retornar 63;
+    retornar -1;
+
+publico funcion base64_decodificar(b64: texto, salida: puntero nat8, cap: ent64) -> ent64:
+    si b64 == nulo || salida == nulo || cap < 0:
+        retornar -1;
+    variable n: ent64 = texto.cuentaletra(b64);
+    si n == 0:
+        retornar 0;
+    si n % 4 != 0:
+        retornar -1;
+
+    variable pad: ent64 = 0;
+    si b64[n - 1] == '=':
+        pad += 1;
+    si b64[n - 2] == '=':
+        pad += 1;
+
+    variable out_len: ent64 = (n / 4) * 3 - pad;
+    si out_len > cap:
+        retornar -1;
+
+    variable i: ent64 = 0;
+    variable o: ent64 = 0;
+    mientras i < n:
+        variable c0: carac = b64[i];
+        variable c1: carac = b64[i + 1];
+        variable c2: carac = b64[i + 2];
+        variable c3: carac = b64[i + 3];
+        variable v0: ent64 = b64_valor(c0);
+        variable v1: ent64 = b64_valor(c1);
+        si v0 < 0 || v1 < 0:
+            retornar -1;
+
+        variable es_ultimo: ent64 = 0;
+        si i + 4 == n:
+            es_ultimo = 1;
+
+        si c2 == '=':
+            si es_ultimo == 0 || c3 != '=':
+                retornar -1;
+            # Con '==', los 4 bits inferiores de v1 deben ser 0 (forma canónica)
+            si (v1 & 15) != 0:
+                retornar -1;
+            variable b0_p2: ent64 = (v0 << 2) | (v1 >> 4);
+            salida[o] = nat8(b0_p2 & 255);
+            o += 1;
+        sino_si c3 == '=':
+            si es_ultimo == 0:
+                retornar -1;
+            variable v2_p1: ent64 = b64_valor(c2);
+            si v2_p1 < 0:
+                retornar -1;
+            # Con '=', los 2 bits inferiores de v2_p1 deben ser 0 (forma canónica)
+            si (v2_p1 & 3) != 0:
+                retornar -1;
+            variable t_p1: ent64 = (v0 << 18) | (v1 << 12) | (v2_p1 << 6);
+            salida[o]     = nat8((t_p1 >> 16) & 255);
+            salida[o + 1] = nat8((t_p1 >> 8) & 255);
+            o += 2;
+        sino:
+            variable v2: ent64 = b64_valor(c2);
+            variable v3: ent64 = b64_valor(c3);
+            si v2 < 0 || v3 < 0:
+                retornar -1;
+            variable tri: ent64 = (v0 << 18) | (v1 << 12) | (v2 << 6) | v3;
+            salida[o]     = nat8((tri >> 16) & 255);
+            salida[o + 1] = nat8((tri >> 8) & 255);
+            salida[o + 2] = nat8(tri & 255);
+            o += 3;
+        i += 4;
+    retornar o;

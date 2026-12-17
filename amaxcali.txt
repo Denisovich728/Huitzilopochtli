@@ -6,6 +6,7 @@ uxmal|uxmal|1.0|Motor grafico nativo (Wayland, X11, Win32)
 chichen|chichen|1.0|Cliente HTTP/HTTPS nativo (TLS)
 chacmultun|chacmultun|1.0|Concurrencia y sincronizacion (hilos, candados, semaforos)
 texcoco|texcoco|1.0|Estructuras de datos dinamicas y JSON (lista, mapa, json)
+tepexi|tepexi|1.0|Criptografia (SHA-256, HMAC, PBKDF2, Base64, CSPRNG, ChaCha20-Poly1305)
 tezcatlipoca|tezcatlipoca|1.0|Marco de pruebas unitarias Protocolo Tezcatlipoca
 ejemplos|ejemplos|1.0|Programas de ejemplo numerados (.hu)
 escritorio|escritorio|1.0|Icono .hu, MIME y resaltado de sintaxis

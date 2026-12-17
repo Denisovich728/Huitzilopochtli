@@ -1,0 +1,13 @@
+# Códice tepexi.azar_win — Generador criptográfico CSPRNG en Windows (BCryptGenRandom)
+externa funcion BCryptGenRandom(hAlg: ent64, buf: puntero nat8, len: ent64, flags: ent64) -> ent64;
+
+publico funcion llenar(buf: puntero nat8, len: ent64) -> ent64:
+    si buf == nulo || len < 0:
+        retornar -1;
+    si len == 0:
+        retornar 0;
+    # BCRYPT_USE_SYSTEM_PREFERRED_RNG = 2
+    variable st: ent64 = BCryptGenRandom(0, buf, len, 2);
+    si st == 0:
+        retornar 0;
+    retornar -1;

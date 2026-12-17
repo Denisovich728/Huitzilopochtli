@@ -757,3 +757,25 @@ async function waitForCount(n) {
 });
 JS
 fi
+
+echo "=== 21. Códice tepexi (SHA-256, PBKDF2, Base64, CSPRNG, ChaCha20-Poly1305) ==="
+./xochi compilemos ejemplos/48_tepexi_cripto_aead.hu -o /tmp/huitzi_test/48_tepexi_lin
+res_tep_lin="$(timeout 10 /tmp/huitzi_test/48_tepexi_lin)"
+echo "$res_tep_lin" | grep -q 'B64: dGVwZXhp' && echo "$res_tep_lin" | grep -q 'AEAD_OK=1 rc=0' || {
+    echo "FALLO 48_tepexi_cripto_aead (linux): [$res_tep_lin]"
+    exit 1
+}
+echo "[PASS] 48_tepexi_cripto_aead.hu (linux)"
+
+sed 's/tepexi\.azar/tepexi.azar_win/; s/azar\./azar_win./g' ejemplos/48_tepexi_cripto_aead.hu > /tmp/huitzi_test/48_tepexi_win.hu
+"$XOCHI" /tmp/huitzi_test/48_tepexi_win.hu /tmp/huitzi_test/48_tepexi_win.asm windows-x64
+nasm -f win64 /tmp/huitzi_test/48_tepexi_win.asm -o /tmp/huitzi_test/48_tepexi_win.obj
+lld-link /tmp/huitzi_test/48_tepexi_win.obj /subsystem:console /entry:mainCRTStartup \
+    "$LIB_KERNEL32" /usr/lib/wine/x86_64-windows/libbcrypt.a \
+    /out:/tmp/huitzi_test/48_tepexi_win.exe
+res_tep_win="$(WINEDEBUG=-all timeout 60 wine /tmp/huitzi_test/48_tepexi_win.exe | tr -d '\r')"
+echo "$res_tep_win" | grep -q 'B64: dGVwZXhp' && echo "$res_tep_win" | grep -q 'AEAD_OK=1 rc=0' || {
+    echo "FALLO 48_tepexi_cripto_aead (windows): [$res_tep_win]"
+    exit 1
+}
+echo "[PASS] 48_tepexi_cripto_aead.hu (windows-x64 BCryptGenRandom bajo Wine)"

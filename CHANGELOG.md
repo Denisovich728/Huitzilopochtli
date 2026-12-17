@@ -2,6 +2,15 @@
 
 Todos los cambios relevantes de **Proyecto Huitzilopochtli** y su compilador autocompilado **Xochiquetzal** se documentan en este archivo.
 
+## [v1.1] - 2026-12-17
+
+### Agregado
+- **Códice `tepexi` (Criptografía auditada):**
+  - `tepexi/cripto.hu`: SHA-256 (FIPS 180-4), HMAC-SHA256 (RFC 2104/4231), PBKDF2-HMAC-SHA256 (RFC 7914), Base64 estricto (RFC 4648), `igual_tiempo_constante` y `limpiar_seguro`.
+  - `tepexi/aead.hu`: ChaCha20-Poly1305 AEAD (RFC 8439) con Poly1305 radix-$2^{26}$ y verificación de *tag* en tiempo constante.
+  - `tepexi/azar.hu` (`getrandom`) y `tepexi/azar_win.hu` (`BCryptGenRandom`), con auto-enlazado en `./xochi` (`-lc` / `-lbcrypt`).
+  - Auditoría `./pruebas/auditoria_tepexi.sh` (62 pruebas Linux + 62 Wine + 650 casos de fuzzing diferencial contra OpenSSL/`cryptography`), `ejemplos/48_tepexi_cripto_aead.hu`, sección 21 en `pruebas/probar_xochi.sh`, registro en `amaxcali.txt` y documentación en `docus/tepexi.md`.
+
 ## [v1.0] - 2026-12-16
 
 ### Agregado

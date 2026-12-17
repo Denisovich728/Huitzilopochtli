@@ -1,0 +1,41 @@
+# Ejemplo 48: Códice tepexi (SHA-256, HMAC, PBKDF2, Base64, CSPRNG y ChaCha20-Poly1305 AEAD)
+codice<tenoch.consola>;
+codice<tepexi.cripto>;
+codice<tepexi.aead>;
+codice<tepexi.azar>;
+
+funcion principal() -> ent64:
+    variable hex: carac[65];
+    cripto.sha256_texto("Huitzilopochtli", dir(hex));
+    consola.escribir("SHA256: ");
+    consola.escribir(dir(hex));
+    consola.escribir("\n");
+
+    variable b64: carac[32];
+    cripto.base64_codificar("tepexi", 6, dir(b64));
+    consola.escribir("B64: ");
+    consola.escribir(dir(b64));
+    consola.escribir("\n");
+
+    variable clave: nat8[32];
+    variable nonce: nat8[12];
+    azar.llenar(dir(clave), 32);
+    azar.llenar(dir(nonce), 12);
+
+    variable pt: texto = "Secreto en ChaCha20-Poly1305";
+    variable ct: nat8[28];
+    variable out: nat8[28];
+    variable tag: nat8[16];
+    aead.aead_cifrar(dir(clave), dir(nonce), "hdr", 3, pt, 28, dir(ct), dir(tag));
+    variable ok: ent64 = aead.aead_descifrar(dir(clave), dir(nonce), "hdr", 3, dir(ct), 28, dir(tag), dir(out));
+    consola.escribir("AEAD_OK=");
+    consola.escribir_ent(cripto.igual_tiempo_constante(pt, dir(out), 28));
+    consola.escribir(" rc=");
+    consola.escribir_ent(ok);
+    consola.escribir("\n");
+
+    variable dk: nat8[16];
+    cripto.pbkdf2_hmac_sha256("clave", 5, "sal", 3, 100, dir(dk), 16);
+    cripto.limpiar_seguro(dir(clave), 32);
+    cripto.limpiar_seguro(dir(dk), 16);
+    retornar 0;

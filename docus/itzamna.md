@@ -212,7 +212,7 @@ Un nombre aquí reserva la pieza; la columna de estado dice si ya existe.
 | Cipactónal y Oxomoco | Formateador | Pendiente (`formateemos` es provisional) |
 | Cihuacóatl | Linter | Pendiente |
 
-**Ciudades fundadoras (códices).** `tenoch` (base, en uso), `uxmal` (interfaz gráfica mínima: `uxmal.wayland` Wayland nativo `wl_shm` en Linux, `uxmal.ventana` X11 en Linux y `uxmal.ventana_win` Win32 en Windows, en uso), `chichen` (red TCP/UDP/TLS mínima: `chichen.red`, `chichen.red_win`, `chichen.tls`, en uso), `chacmultun` (multihilos y candados: `chacmultun.hilos` pthread en Linux y `chacmultun.hilos_win` Win32 en Windows, en uso), `texcoco` (datos: `texcoco.lista`, `texcoco.mapa`, `texcoco.json`, en uso) y `tepexi` (criptografía, pendiente).
+**Ciudades fundadoras (códices).** `tenoch` (base, en uso), `uxmal` (interfaz gráfica mínima: `uxmal.wayland` Wayland nativo `wl_shm` en Linux, `uxmal.ventana` X11 en Linux y `uxmal.ventana_win` Win32 en Windows, en uso), `chichen` (red TCP/UDP/TLS mínima: `chichen.red`, `chichen.red_win`, `chichen.tls`, en uso), `chacmultun` (multihilos y candados: `chacmultun.hilos` pthread en Linux y `chacmultun.hilos_win` Win32 en Windows, en uso), `texcoco` (datos: `texcoco.lista`, `texcoco.mapa`, `texcoco.json`, en uso), `tepexi` (criptografía: SHA-256, HMAC, PBKDF2, Base64, CSPRNG, ChaCha20-Poly1305, en uso) y `tezcatlipoca` (pruebas unitarias, en uso).
 
 **Conceptos.** La Purga: solo se compila lo que se usa. Códice: la forma de importar. Ley del tlatoani: valor absoluto, ningún negativo en su dominio.
 
@@ -223,7 +223,6 @@ Nada de esto compila hoy; el compilador lo rechaza con un error.
 | Área | Falta |
 | --- | --- |
 | Lenguaje | la forma `arena nombre(tamaño);` |
-| Códices | `tepexi` (criptografía) |
 | Ejemplos | 17, 19 y 20 |
 
 Además, el optimizador aún no hace lo que pide el diseño: integración de funciones, eliminación de cálculos repetidos, asignación de registros por coloreo ni ajuste por modelo de procesador. Tampoco hay verificación de límites de arreglos.

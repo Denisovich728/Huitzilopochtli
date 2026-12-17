@@ -1,0 +1,348 @@
+# Auditoría agresiva de seguridad y estrés para Códice tepexi
+codice<tenoch.consola>;
+codice<tenoch.memoria>;
+codice<tenoch.texto>;
+codice<chichen.red>;
+codice<tepexi.cripto>;
+codice<tepexi.aead>;
+codice<tepexi.azar>;
+codice<tezcatlipoca.pruebas>;
+
+funcion popcount_byte(b: nat8) -> ent64:
+    variable x: ent64 = ent64(b);
+    variable c: ent64 = 0;
+    mientras x != 0:
+        c += (x & 1);
+        x = x >> 1;
+    retornar c;
+
+funcion main_auditoria() -> ent64:
+    pruebas.iniciar("Auditoria Criptografica Tepexi");
+
+    # 1. NIST FIPS 180-4 SHA-256
+    variable h: carac[65];
+    cripto.sha256_texto("", dir(h));
+    pruebas.asegurar_texto("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", dir(h), "NIST SHA-256 vacio");
+
+    cripto.sha256_texto("abc", dir(h));
+    pruebas.asegurar_texto("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", dir(h), "NIST SHA-256 abc");
+
+    cripto.sha256_texto("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq", dir(h));
+    pruebas.asegurar_texto("248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1", dir(h), "NIST SHA-256 448-bit (2 bloques)");
+
+    cripto.sha256_texto("abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu", dir(h));
+    pruebas.asegurar_texto("cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1", dir(h), "NIST SHA-256 896-bit");
+
+    variable mb1: puntero nat8 = memoria.damebloque(1000000);
+    memoria.llenaloya(mb1, 97, 1000000);
+    cripto.sha256_hex(mb1, 1000000, dir(h));
+    pruebas.asegurar_texto("cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0", dir(h), "NIST SHA-256 1,000,000 x 'a'");
+
+    # 2. RFC 4231 HMAC-SHA256
+    variable k1: nat8[20];
+    memoria.llenaloya(dir(k1), 11, 20);
+    cripto.hmac_sha256_hex(dir(k1), 20, "Hi There", 8, dir(h));
+    pruebas.asegurar_texto("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7", dir(h), "RFC 4231 HMAC Caso 1");
+
+    cripto.hmac_sha256_hex("Jefe", 4, "what do ya want for nothing?", 28, dir(h));
+    pruebas.asegurar_texto("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", dir(h), "RFC 4231 HMAC Caso 2");
+
+    variable k3: nat8[20];
+    variable d3: nat8[50];
+    memoria.llenaloya(dir(k3), 170, 20);
+    memoria.llenaloya(dir(d3), 221, 50);
+    cripto.hmac_sha256_hex(dir(k3), 20, dir(d3), 50, dir(h));
+    pruebas.asegurar_texto("773ea91e36800e46854db8ebd09181a72959098b3ef8c122d9635514ced565fe", dir(h), "RFC 4231 HMAC Caso 3");
+
+    variable k4: nat8[25];
+    variable i: ent64 = 0;
+    mientras i < 25:
+        k4[i] = nat8(i + 1);
+        i += 1;
+    variable d4: nat8[50];
+    memoria.llenaloya(dir(d4), 205, 50);
+    cripto.hmac_sha256_hex(dir(k4), 25, dir(d4), 50, dir(h));
+    pruebas.asegurar_texto("82558a389a443c0ea4cc819899f2083a85f0faa3e578f8077a2e3ff46729665b", dir(h), "RFC 4231 HMAC Caso 4");
+
+    variable k6: nat8[131];
+    memoria.llenaloya(dir(k6), 170, 131);
+    cripto.hmac_sha256_hex(dir(k6), 131, "Test Using Larger Than Block-Size Key - Hash Key First", 54, dir(h));
+    pruebas.asegurar_texto("60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54", dir(h), "RFC 4231 HMAC Caso 6 (>64B clave)");
+
+    cripto.hmac_sha256_hex(dir(k6), 131, "This is a test using a larger than block-size key and a larger than block-size data. The key needs to be hashed before being used by the HMAC algorithm.", 152, dir(h));
+    pruebas.asegurar_texto("9b09ffa71b942fcb27635fbcd5b0e944bfdc63644f0713938a7f51535c3a35e2", dir(h), "RFC 4231 HMAC Caso 7 (>64B clave y datos)");
+
+    # 3. RFC 4648 Base64 + rechazo estricto + canarios anti-desbordamiento
+    variable b64: carac[512];
+    cripto.base64_codificar("", 0, dir(b64));
+    pruebas.asegurar_texto("", dir(b64), "RFC 4648 Base64 vacio");
+    cripto.base64_codificar("foobar", 6, dir(b64));
+    pruebas.asegurar_texto("Zm9vYmFy", dir(b64), "RFC 4648 Base64 foobar");
+    cripto.base64_codificar("foob", 4, dir(b64));
+    pruebas.asegurar_texto("Zm9vYg==", dir(b64), "RFC 4648 Base64 foob (==)");
+
+    variable bin_in: nat8[256];
+    variable bin_out: nat8[272];
+    i = 0;
+    mientras i < 256:
+        bin_in[i] = nat8(i);
+        i += 1;
+    cripto.base64_codificar(dir(bin_in), 256, dir(b64));
+    variable dec_n: ent64 = cripto.base64_decodificar(dir(b64), dir(bin_out), 256);
+    pruebas.asegurar_igual(256, dec_n, "Base64 roundtrip 0x00..0xFF longitud");
+    pruebas.asegurar_igual(1, cripto.igual_tiempo_constante(dir(bin_in), dir(bin_out), 256), "Base64 roundtrip 0x00..0xFF exacto");
+
+    # Rechazo estricto de Base64 malformado y no canonico
+    pruebas.asegurar_igual(-1, cripto.base64_decodificar("a", dir(bin_out), 64), "Base64 rechaza len%4!=0 (1)");
+    pruebas.asegurar_igual(-1, cripto.base64_decodificar("abc", dir(bin_out), 64), "Base64 rechaza len%4!=0 (3)");
+    pruebas.asegurar_igual(-1, cripto.base64_decodificar("ab!d", dir(bin_out), 64), "Base64 rechaza caracter invalido");
+    pruebas.asegurar_igual(-1, cripto.base64_decodificar("====", dir(bin_out), 64), "Base64 rechaza ====");
+    pruebas.asegurar_igual(-1, cripto.base64_decodificar("AA=A", dir(bin_out), 64), "Base64 rechaza '=' en medio");
+    pruebas.asegurar_igual(-1, cripto.base64_decodificar("Zm9=", dir(bin_out), 64), "Base64 rechaza bits no canonicos '='");
+    pruebas.asegurar_igual(-1, cripto.base64_decodificar("AB==", dir(bin_out), 64), "Base64 rechaza bits no canonicos '=='");
+
+    # Guardia canario de desbordamiento
+    memoria.llenaloya(dir(bin_out), 165, 32);
+    pruebas.asegurar_igual(-1, cripto.base64_decodificar("Zm9vYmFy", dir(bin_out), 5), "Base64 rechaza cap insuficiente");
+    variable canario_intacto: ent64 = 1;
+    i = 0;
+    mientras i < 32:
+        si ent64(bin_out[i]) != 165:
+            canario_intacto = 0;
+        i += 1;
+    pruebas.asegurar_igual(1, canario_intacto, "Base64 canario 0xA5 intacto tras rechazo");
+
+    # 4. Tiempo constante y borrado seguro
+    variable ct_a: nat8[32];
+    variable ct_b: nat8[32];
+    memoria.llenaloya(dir(ct_a), 90, 32);
+    memoria.llenaloya(dir(ct_b), 90, 32);
+    pruebas.asegurar_igual(1, cripto.igual_tiempo_constante(dir(ct_a), dir(ct_b), 32), "Tiempo constante iguales");
+    ct_b[0] = nat8(91);
+    pruebas.asegurar_igual(0, cripto.igual_tiempo_constante(dir(ct_a), dir(ct_b), 32), "Tiempo constante dif byte 0");
+    ct_b[0] = nat8(90);
+    ct_b[31] = nat8(91);
+    pruebas.asegurar_igual(0, cripto.igual_tiempo_constante(dir(ct_a), dir(ct_b), 32), "Tiempo constante dif byte 31");
+    cripto.limpiar_seguro(dir(ct_a), 32);
+    variable todo_cero: ent64 = 1;
+    i = 0;
+    mientras i < 32:
+        si ent64(ct_a[i]) != 0:
+            todo_cero = 0;
+        i += 1;
+    pruebas.asegurar_igual(1, todo_cero, "limpiar_seguro borra memoria a 0");
+
+    # 5. Efecto avalancha SHA-256 (64 ensayos)
+    variable av_ok: ent64 = 1;
+    variable msg_av: nat8[64];
+    variable d_av1: nat8[32];
+    variable d_av2: nat8[32];
+    memoria.llenaloya(dir(msg_av), 65, 64);
+    cripto.sha256_bytes(dir(msg_av), 64, dir(d_av1));
+    i = 0;
+    mientras i < 64:
+        msg_av[i] = nat8(ent64(msg_av[i]) ^ 1);
+        cripto.sha256_bytes(dir(msg_av), 64, dir(d_av2));
+        variable flips: ent64 = 0;
+        variable k: ent64 = 0;
+        mientras k < 32:
+            flips += popcount_byte(nat8(ent64(d_av1[k]) ^ ent64(d_av2[k])));
+            k += 1;
+        si flips < 90 || flips > 166:
+            av_ok = 0;
+        msg_av[i] = nat8(ent64(msg_av[i]) ^ 1);
+        i += 1;
+    pruebas.asegurar_igual(1, av_ok, "Avalancha SHA-256 (64 ensayos, 90..166 bits)");
+
+    # 6. Auditoria estadistica CSPRNG (64 KB) + 1000 tokens unicos
+    variable rnd64k: puntero nat8 = memoria.damebloque(65536);
+    pruebas.asegurar_igual(0, azar.llenar(rnd64k, 65536), "CSPRNG llenar 64 KB");
+    variable hist: ent64[256];
+    memoria.llenaloya(dir(hist), 0, 256 * 8);
+    variable suma_rnd: ent64 = 0;
+    i = 0;
+    mientras i < 65536:
+        variable bv: ent64 = ent64(rnd64k[i]);
+        hist[bv] += 1;
+        suma_rnd += bv;
+        i += 1;
+    variable todos_vistos: ent64 = 1;
+    variable chi2_num: ent64 = 0;
+    i = 0;
+    mientras i < 256:
+        si hist[i] == 0:
+            todos_vistos = 0;
+        variable diff_h: ent64 = hist[i] - 256;
+        chi2_num += diff_h * diff_h;
+        i += 1;
+    variable media_rnd: ent64 = suma_rnd / 65536;
+    variable chi2: ent64 = chi2_num / 256;
+    pruebas.asegurar_igual(1, todos_vistos, "CSPRNG 64KB cubre los 256 valores");
+    pruebas.asegurar(media_rnd >= 122 && media_rnd <= 133, "CSPRNG media en rango 122..133");
+    pruebas.asegurar(chi2 >= 150 && chi2 <= 400, "CSPRNG chi-cuadrado en rango 150..400");
+    memoria.adiosbloque(rnd64k);
+
+    # 7. Estres de rendimiento: SHA-256 sobre 16 MB
+    variable t0: ent64 = red.ahora_ms();
+    variable blk_1m: puntero nat8 = mb1;
+    i = 0;
+    mientras i < 16:
+        cripto.sha256_bytes(blk_1m, 1000000, dir(d_av1));
+        i += 1;
+    variable t1: ent64 = red.ahora_ms();
+    variable dt: ent64 = t1 - t0;
+    si dt <= 0:
+        dt = 1;
+    consola.escribir("  [PERF] SHA-256 16 MB en ");
+    consola.escribir_ent(dt);
+    consola.escribir(" ms (");
+    consola.escribir_ent((16 * 1000) / dt);
+    consola.escribir(" MB/s)\n");
+    pruebas.asegurar(dt < 10000, "Estres SHA-256 16 MB < 10s");
+
+    # 8. PBKDF2-HMAC-SHA256 (RFC 7914 / OpenSSL) + estres 10,000 iteraciones
+    variable dk32: nat8[40];
+    variable dkhex: carac[81];
+    pruebas.asegurar_igual(0, cripto.pbkdf2_hmac_sha256("password", 8, "salt", 4, 1, dir(dk32), 32), "PBKDF2 c=1 rc=0");
+    cripto.bytes_a_hex(dir(dk32), 32, dir(dkhex));
+    pruebas.asegurar_texto("120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b", dir(dkhex), "PBKDF2 c=1 dk=32");
+
+    cripto.pbkdf2_hmac_sha256("password", 8, "salt", 4, 2, dir(dk32), 32);
+    cripto.bytes_a_hex(dir(dk32), 32, dir(dkhex));
+    pruebas.asegurar_texto("ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43", dir(dkhex), "PBKDF2 c=2 dk=32");
+
+    cripto.pbkdf2_hmac_sha256("password", 8, "salt", 4, 4096, dir(dk32), 32);
+    cripto.bytes_a_hex(dir(dk32), 32, dir(dkhex));
+    pruebas.asegurar_texto("c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a", dir(dkhex), "PBKDF2 c=4096 dk=32");
+
+    cripto.pbkdf2_hmac_sha256("passwordPASSWORDpassword", 24, "saltSALTsaltSALTsaltSALTsaltSALTsalt", 36, 4096, dir(dk32), 40);
+    cripto.bytes_a_hex(dir(dk32), 40, dir(dkhex));
+    pruebas.asegurar_texto("348c89dbcbd32b2f32d814b8116e84cf2b17347ebc1800181c4e2a1fb8dd53e1c635518c7dac47e9", dir(dkhex), "PBKDF2 c=4096 dk=40 (2 bloques)");
+
+    variable p_nulo: nat8[9];
+    p_nulo[0] = nat8('p'); p_nulo[1] = nat8('a'); p_nulo[2] = nat8('s'); p_nulo[3] = nat8('s');
+    p_nulo[4] = nat8(0);
+    p_nulo[5] = nat8('w'); p_nulo[6] = nat8('o'); p_nulo[7] = nat8('r'); p_nulo[8] = nat8('d');
+    variable s_nulo: nat8[5];
+    s_nulo[0] = nat8('s'); s_nulo[1] = nat8('a'); s_nulo[2] = nat8(0); s_nulo[3] = nat8('l'); s_nulo[4] = nat8('t');
+    cripto.pbkdf2_hmac_sha256(dir(p_nulo), 9, dir(s_nulo), 5, 4096, dir(dk32), 16);
+    cripto.bytes_a_hex(dir(dk32), 16, dir(dkhex));
+    pruebas.asegurar_texto("89b69d0516f829893c696226650a8687", dir(dkhex), "PBKDF2 pass/sal con '\\0' incrustado");
+
+    pruebas.asegurar_igual(-1, cripto.pbkdf2_hmac_sha256("pw", 2, "sal", 3, 0, dir(dk32), 32), "PBKDF2 rechaza iter=0");
+    pruebas.asegurar_igual(-1, cripto.pbkdf2_hmac_sha256("pw", 2, "sal", 3, 1, dir(dk32), 0), "PBKDF2 rechaza dk_len=0");
+
+    variable tp0: ent64 = red.ahora_ms();
+    pruebas.asegurar_igual(0, cripto.pbkdf2_hmac_sha256("clave-maestra", 13, "sal-segura-16byt", 16, 10000, dir(dk32), 32), "PBKDF2 10000 iteraciones");
+    variable tp1: ent64 = red.ahora_ms();
+    variable dtp: ent64 = tp1 - tp0;
+    si dtp <= 0:
+        dtp = 1;
+    consola.escribir("  [PERF] PBKDF2 10000 iter en ");
+    consola.escribir_ent(dtp);
+    consola.escribir(" ms\n");
+    pruebas.asegurar(dtp < 5000, "Estres PBKDF2 10000 iter < 5s");
+
+    # 9. ChaCha20-Poly1305 AEAD (RFC 8439) + manipulacion + estres 4 MB
+    variable p1305_k: nat8[32];
+    p1305_k[0]=nat8(0x85); p1305_k[1]=nat8(0xd6); p1305_k[2]=nat8(0xbe); p1305_k[3]=nat8(0x78);
+    p1305_k[4]=nat8(0x57); p1305_k[5]=nat8(0x55); p1305_k[6]=nat8(0x6d); p1305_k[7]=nat8(0x33);
+    p1305_k[8]=nat8(0x7f); p1305_k[9]=nat8(0x44); p1305_k[10]=nat8(0x52); p1305_k[11]=nat8(0xfe);
+    p1305_k[12]=nat8(0x42); p1305_k[13]=nat8(0xd5); p1305_k[14]=nat8(0x06); p1305_k[15]=nat8(0xa8);
+    p1305_k[16]=nat8(0x01); p1305_k[17]=nat8(0x03); p1305_k[18]=nat8(0x80); p1305_k[19]=nat8(0x8a);
+    p1305_k[20]=nat8(0xfb); p1305_k[21]=nat8(0x0d); p1305_k[22]=nat8(0xb2); p1305_k[23]=nat8(0xfd);
+    p1305_k[24]=nat8(0x4a); p1305_k[25]=nat8(0xbf); p1305_k[26]=nat8(0xf6); p1305_k[27]=nat8(0xaf);
+    p1305_k[28]=nat8(0x41); p1305_k[29]=nat8(0x49); p1305_k[30]=nat8(0xf5); p1305_k[31]=nat8(0x1b);
+    variable p1305_tag: nat8[16];
+    variable p1305_hex: carac[33];
+    aead.poly1305_mac(dir(p1305_k), "Cryptographic Forum Research Group", 34, dir(p1305_tag));
+    cripto.bytes_a_hex(dir(p1305_tag), 16, dir(p1305_hex));
+    pruebas.asegurar_texto("a8061dc1305136c6c22b8baf0c0127a9", dir(p1305_hex), "RFC 8439 Poly1305 §2.5.2");
+
+    variable ak: nat8[32];
+    i = 0;
+    mientras i < 32:
+        ak[i] = nat8(0x80 + i);
+        i += 1;
+    variable an: nat8[12];
+    an[0]=nat8(0x07); an[1]=nat8(0); an[2]=nat8(0); an[3]=nat8(0);
+    an[4]=nat8(0x40); an[5]=nat8(0x41); an[6]=nat8(0x42); an[7]=nat8(0x43);
+    an[8]=nat8(0x44); an[9]=nat8(0x45); an[10]=nat8(0x46); an[11]=nat8(0x47);
+    variable aad: nat8[12];
+    aad[0]=nat8(0x50); aad[1]=nat8(0x51); aad[2]=nat8(0x52); aad[3]=nat8(0x53);
+    aad[4]=nat8(0xc0); aad[5]=nat8(0xc1); aad[6]=nat8(0xc2); aad[7]=nat8(0xc3);
+    aad[8]=nat8(0xc4); aad[9]=nat8(0xc5); aad[10]=nat8(0xc6); aad[11]=nat8(0xc7);
+
+    variable pt: texto = "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.";
+    variable ct: nat8[114];
+    variable pt_dec: nat8[114];
+    variable atag: nat8[16];
+    variable atag_hex: carac[33];
+    variable ct_hex: carac[229];
+
+    pruebas.asegurar_igual(0, aead.aead_cifrar(dir(ak), dir(an), dir(aad), 12, pt, 114, dir(ct), dir(atag)), "RFC 8439 AEAD cifrar rc=0");
+    cripto.bytes_a_hex(dir(atag), 16, dir(atag_hex));
+    cripto.bytes_a_hex(dir(ct), 114, dir(ct_hex));
+    pruebas.asegurar_texto("1ae10b594f09e26a7e902ecbd0600691", dir(atag_hex), "RFC 8439 AEAD tag §2.8.2");
+    pruebas.asegurar_texto("d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d63dbea45e8ca9671282fafb69da92728b1a71de0a9e060b2905d6a5b67ecd3b3692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc3ff4def08e4b7a9de576d26586cec64b6116", dir(ct_hex), "RFC 8439 AEAD cifrado §2.8.2");
+    pruebas.asegurar_igual(0, aead.aead_descifrar(dir(ak), dir(an), dir(aad), 12, dir(ct), 114, dir(atag), dir(pt_dec)), "RFC 8439 AEAD descifrar rc=0");
+    pruebas.asegurar_igual(1, cripto.igual_tiempo_constante(pt, dir(pt_dec), 114), "RFC 8439 AEAD roundtrip exacto");
+
+    # Pruebas agresivas de manipulacion (1 bit alterado en tag, ct, aad, nonce, key -> -1 + borra plano)
+    memoria.llenaloya(dir(pt_dec), 0xAA, 114);
+    atag[15] = nat8(ent64(atag[15]) ^ 1);
+    pruebas.asegurar_igual(-1, aead.aead_descifrar(dir(ak), dir(an), dir(aad), 12, dir(ct), 114, dir(atag), dir(pt_dec)), "AEAD rechaza bit alterado en tag");
+    atag[15] = nat8(ent64(atag[15]) ^ 1);
+    variable limpio_ok: ent64 = 1;
+    i = 0;
+    mientras i < 114:
+        si ent64(pt_dec[i]) != 0:
+            limpio_ok = 0;
+        i += 1;
+    pruebas.asegurar_igual(1, limpio_ok, "AEAD limpia plano tras fallo de tag");
+
+    ct[50] = nat8(ent64(ct[50]) ^ 1);
+    pruebas.asegurar_igual(-1, aead.aead_descifrar(dir(ak), dir(an), dir(aad), 12, dir(ct), 114, dir(atag), dir(pt_dec)), "AEAD rechaza bit alterado en cifrado");
+    ct[50] = nat8(ent64(ct[50]) ^ 1);
+
+    aad[0] = nat8(ent64(aad[0]) ^ 1);
+    pruebas.asegurar_igual(-1, aead.aead_descifrar(dir(ak), dir(an), dir(aad), 12, dir(ct), 114, dir(atag), dir(pt_dec)), "AEAD rechaza bit alterado en AAD");
+    aad[0] = nat8(ent64(aad[0]) ^ 1);
+
+    an[0] = nat8(ent64(an[0]) ^ 1);
+    pruebas.asegurar_igual(-1, aead.aead_descifrar(dir(ak), dir(an), dir(aad), 12, dir(ct), 114, dir(atag), dir(pt_dec)), "AEAD rechaza bit alterado en nonce");
+    an[0] = nat8(ent64(an[0]) ^ 1);
+
+    ak[0] = nat8(ent64(ak[0]) ^ 1);
+    pruebas.asegurar_igual(-1, aead.aead_descifrar(dir(ak), dir(an), dir(aad), 12, dir(ct), 114, dir(atag), dir(pt_dec)), "AEAD rechaza bit alterado en clave");
+    ak[0] = nat8(ent64(ak[0]) ^ 1);
+
+    # Casos borde: plano vacio con AAD y AAD vacio con plano
+    pruebas.asegurar_igual(0, aead.aead_cifrar(dir(ak), dir(an), dir(aad), 12, nulo, 0, nulo, dir(atag)), "AEAD len=0 con AAD");
+    pruebas.asegurar_igual(0, aead.aead_descifrar(dir(ak), dir(an), dir(aad), 12, nulo, 0, dir(atag), nulo), "AEAD len=0 descifrar");
+    pruebas.asegurar_igual(0, aead.aead_cifrar(dir(ak), dir(an), nulo, 0, pt, 114, dir(ct), dir(atag)), "AEAD aad_len=0 cifrar");
+    pruebas.asegurar_igual(0, aead.aead_descifrar(dir(ak), dir(an), nulo, 0, dir(ct), 114, dir(atag), dir(pt_dec)), "AEAD aad_len=0 descifrar");
+
+    # Estres AEAD: 4 MB cifrado + 4 MB descifrado
+    variable mb_ct: puntero nat8 = memoria.damebloque(1000000);
+    variable ta0: ent64 = red.ahora_ms();
+    i = 0;
+    mientras i < 4:
+        aead.aead_cifrar(dir(ak), dir(an), dir(aad), 12, mb1, 1000000, mb_ct, dir(atag));
+        aead.aead_descifrar(dir(ak), dir(an), dir(aad), 12, mb_ct, 1000000, dir(atag), mb1);
+        i += 1;
+    variable ta1: ent64 = red.ahora_ms();
+    variable dta: ent64 = ta1 - ta0;
+    si dta <= 0:
+        dta = 1;
+    consola.escribir("  [PERF] ChaCha20-Poly1305 8 MB (enc+dec) en ");
+    consola.escribir_ent(dta);
+    consola.escribir(" ms\n");
+    pruebas.asegurar(dta < 10000, "Estres AEAD 8 MB < 10s");
+    memoria.adiosbloque(mb_ct);
+
+    memoria.adiosbloque(mb1);
+    retornar pruebas.resumen();
+
+funcion principal() -> ent64:
+    retornar main_auditoria();
